@@ -46,8 +46,15 @@ export default function NoticiaDelDia({
   const [nuevasIds, setNuevasIds] = useState([]);
   const [flash, setFlash] = useState(null);
   const [segundosRestantes, setSegundosRestantes] = useState(15);
+  const [cierraEn, setCierraEn] = useState(null);
+  const [quedaPanel, setQuedaPanel] = useState(0);
   const rootRef = useRef(null);
   const tlRef = useRef(null);
+  const firmaRef = useRef('');
+  const cerrarRef = useRef(() => {});
+  const marcaCarga = useRef(0);
+  const montado = useRef(true);
+  useEffect(() => () => { montado.current = false; }, []);
 
   const userKey = String(user?._id || user?.id || 'cocinero');
 
@@ -64,25 +71,59 @@ export default function NoticiaDelDia({
   const cargar = useCallback(async () => {
     const token = getToken();
     if (!token) return;
-    try {
-      const res = await fetch(`${getServerBaseUrl()}/api/noticias/hoy?destino=${encodeURIComponent(zona)}`, {
-        headers: { Authorization: `Bearer ${token}` },
-        cache: 'no-store',
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      const lista = (Array.isArray(data.noticias) ? data.noticias : []).filter((n) => aplica(n));
-      const ymd = data.fechaOperativa || '';
-      setFecha(ymd);
-      setNoticias(lista);
-      const ya = vistas(ymd);
-      const nuevas = lista.filter((n) => !ya.includes(String(n._id))).map((n) => String(n._id));
-      setNuevasIds(nuevas);
-      if (nuevas.length) setAbierta(true);
-    } catch (_) {
-      /* sin red no se marca */
+    const yo = marcaCarga.current + 1;
+    marcaCarga.current = yo;
+    const url = `${getServerBaseUrl()}/api/noticias/hoy?destino=${encodeURIComponent(zona)}`;
+    for (let intento = 0; intento < 8; intento += 1) {
+      if (!montado.current || marcaCarga.current !== yo) return;
+      try {
+        const res = await fetch(url, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        });
+        if (res.status === 401 || marcaCarga.current !== yo) return;
+        if (!res.ok) throw new Error('no');
+        const data = await res.json();
+        if (!montado.current || marcaCarga.current !== yo) return;
+        const lista = (Array.isArray(data.noticias) ? data.noticias : []).filter((n) => aplica(n));
+        const ymd = data.fechaOperativa || '';
+        setFecha(ymd);
+        setNoticias(lista);
+        const ya = vistas(ymd);
+        const nuevas = lista.filter((n) => !ya.includes(String(n._id))).map((n) => String(n._id));
+        setNuevasIds(nuevas);
+        if (nuevas.length) {
+          const firma = nuevas.slice().sort().join(',');
+          if (firma !== firmaRef.current) {
+            firmaRef.current = firma;
+            const item = lista.find((n) => nuevas.includes(String(n._id))) || lista[0];
+            const seg = segundosAviso(item);
+            setQuedaPanel(seg);
+            setCierraEn(Date.now() + seg * 1000);
+          }
+          setAbierta(true);
+        }
+        try {
+          const resAvisos = await fetch(`${getServerBaseUrl()}/api/noticias/en-pantalla?destino=${encodeURIComponent(zona)}`, {
+            headers: { Authorization: `Bearer ${token}` },
+            cache: 'no-store',
+          });
+          if (resAvisos.ok && montado.current && marcaCarga.current === yo) {
+            const dataAvisos = await resAvisos.json();
+            const aviso = (Array.isArray(dataAvisos.avisos) ? dataAvisos.avisos : []).find((n) => aplica(n));
+            if (aviso) {
+              setFlash((prev) => (prev && String(prev._id) === String(aviso._id) ? prev : aviso));
+            }
+          }
+        } catch (_) {
+          /* el aviso del día ya quedó cargado */
+        }
+        return;
+      } catch (_) {
+        await new Promise((resolver) => setTimeout(resolver, 1500));
+      }
     }
-  }, [getToken, vistas, aplica]);
+  }, [getToken, vistas, aplica, zona]);
 
   useEffect(() => { cargar(); }, [cargar]);
 
@@ -97,6 +138,7 @@ export default function NoticiaDelDia({
       if (tipo !== 'kds' || !noticiaSuenaEnTablaKds(aviso)) return;
       playKdsEventSound('nuevaComanda');
     };
+    socket.on('connect', () => { cargar(); });
     socket.on('noticia-publicada', (aviso) => {
       if (aviso?.accion === 'creada') sonarEnTabla(aviso);
       if (aplica(aviso)) cargar();
@@ -146,6 +188,28 @@ export default function NoticiaDelDia({
       setAbierta(false);
     }
   });
+  cerrarRef.current = cerrar;
+
+  useEffect(() => {
+    if (!abierta) {
+      setCierraEn(null);
+      firmaRef.current = '';
+      return undefined;
+    }
+    if (!cierraEn) return undefined;
+    let cerrado = false;
+    const tick = () => {
+      const queda = Math.max(0, Math.ceil((cierraEn - Date.now()) / 1000));
+      setQuedaPanel(queda);
+      if (Date.now() >= cierraEn && !cerrado) {
+        cerrado = true;
+        cerrarRef.current?.();
+      }
+    };
+    tick();
+    const id = setInterval(tick, 200);
+    return () => clearInterval(id);
+  }, [abierta, cierraEn]);
 
   useEffect(() => {
     if (!flash) return undefined;
@@ -278,7 +342,7 @@ export default function NoticiaDelDia({
           onClick={cerrar}
           className="m-4 min-h-[52px] rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] transition-colors text-black font-bold text-lg"
         >
-          Listo
+          {quedaPanel > 0 ? `Se cierra en ${quedaPanel}s` : 'Listo'}
         </button>
       </div>
     </div>,
