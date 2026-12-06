@@ -315,46 +315,60 @@ async function enviarEpos(ip, xml, nombre) {
   }
 }
 
-async function paradasImpresionAutomatica() {
+async function configImpresionAutomatica() {
+  const fallback = {
+    detenerCocina: false,
+    detenerCaja: false,
+    ipCocina: IP_IMPRESORA_COCINA,
+    ipCaja: IP_IMPRESORA_CAJA,
+  };
   try {
     const base = getServerBaseUrl();
     const url = base
       ? `${base}/api/configuracion/impresion-automatica`
       : '/api/configuracion/impresion-automatica';
     const res = await fetch(url);
-    if (!res.ok) return { cocina: false, caja: false };
+    if (!res.ok) return fallback;
     const data = await res.json();
     return {
-      cocina: data?.detenerImpresionCocina === true,
-      caja: data?.detenerImpresionCaja === true,
+      detenerCocina: data?.detenerImpresionCocina === true,
+      detenerCaja: data?.detenerImpresionCaja === true,
+      ipCocina: typeof data?.ipCocina === 'string' ? data.ipCocina.trim() : IP_IMPRESORA_COCINA,
+      ipCaja: typeof data?.ipCaja === 'string' ? data.ipCaja.trim() : IP_IMPRESORA_CAJA,
     };
   } catch {
-    return { cocina: false, caja: false };
+    return fallback;
   }
 }
 
-async function paradasDeTicket(datos) {
-  if (datos?.esPrueba === true) return { cocina: false, caja: false };
-  return paradasImpresionAutomatica();
+async function configDeTicket(datos) {
+  const cfg = await configImpresionAutomatica();
+  if (datos?.esPrueba === true) {
+    cfg.detenerCocina = false;
+    cfg.detenerCaja = false;
+  }
+  return cfg;
 }
 
 export async function imprimirDatosTicketKds(datos, canales = {}) {
   if (!datos || (!(datos.productos || []).length && !datos.anulacion)) return;
   const quiereCocina = canales.cocina !== false;
   const quiereCaja = canales.caja !== false;
-  const parada = await paradasDeTicket(datos);
-  if ((parada.cocina || !quiereCocina) && (parada.caja || !quiereCaja)) return;
+  const cfg = await configDeTicket(datos);
+  const mandaCocina = quiereCocina && !cfg.detenerCocina && !!cfg.ipCocina;
+  const mandaCaja = quiereCaja && !cfg.detenerCaja && !!cfg.ipCaja;
+  if (!mandaCocina && !mandaCaja) return;
   const trabajos = [];
-  if (quiereCocina && !parada.cocina) {
+  if (mandaCocina) {
     const cocinaGen = generarHtmlTicketCocina({ datos, cocina: true });
     trabajos.push(rasterizarHtmlTicket(cocinaGen.htmlInner).then((img) => (
-      enviarEpos(IP_IMPRESORA_COCINA, xmlImagenEpos(img), 'cocina')
+      enviarEpos(cfg.ipCocina, xmlImagenEpos(img), 'cocina')
     )));
   }
-  if (quiereCaja && !parada.caja) {
+  if (mandaCaja) {
     const cajaGen = generarHtmlTicketCocina({ datos, cocina: false });
     trabajos.push(rasterizarHtmlTicket(cajaGen.htmlInner).then((img) => (
-      enviarEpos(IP_IMPRESORA_CAJA, xmlImagenEpos(img), 'caja')
+      enviarEpos(cfg.ipCaja, xmlImagenEpos(img), 'caja')
     )));
   }
   const fallos = [];
@@ -421,19 +435,19 @@ export async function imprimirTicketAnulacionKds(comanda, ticketAnulacion) {
     letrero: ticketAnulacion.letrero,
   });
   if (!(datos.productos || []).length && !datos.anulacion) return;
-  const parada = await paradasDeTicket(datos);
-  if (parada.cocina && parada.caja) return;
+  const cfg = await configDeTicket(datos);
+  if ((cfg.detenerCocina || !cfg.ipCocina) && (cfg.detenerCaja || !cfg.ipCaja)) return;
   const trabajos = [];
-  if (!parada.cocina) {
+  if (!cfg.detenerCocina && cfg.ipCocina) {
     const cocinaGen = generarHtmlTicketCocina({ datos, cocina: true });
     trabajos.push(rasterizarHtmlTicket(cocinaGen.htmlInner).then((img) => (
-      enviarEpos(IP_IMPRESORA_COCINA, xmlImagenEpos(img), 'cocina')
+      enviarEpos(cfg.ipCocina, xmlImagenEpos(img), 'cocina')
     )));
   }
-  if (!parada.caja) {
+  if (!cfg.detenerCaja && cfg.ipCaja) {
     const cajaGen = generarHtmlTicketCocina({ datos, cocina: false });
     trabajos.push(rasterizarHtmlTicket(cajaGen.htmlInner).then((img) => (
-      enviarEpos(IP_IMPRESORA_CAJA, xmlImagenEpos(img), 'caja')
+      enviarEpos(cfg.ipCaja, xmlImagenEpos(img), 'caja')
     )));
   }
   const fallos = [];
