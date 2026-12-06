@@ -3674,7 +3674,7 @@ const ComandaStylePerso = ({ onGoToMenu, initialOptions }) => {
       ? comandas.find((c) => String(c._id) === String(forzado.comandaId))
       : null;
     const r = comandaForzada
-      ? resolverEliminarSeleccionKds(comandaForzada, forzado.indices, permisosEliminar)
+      ? resolverEliminarSeleccionKds(comandaForzada, forzado.indices, permisosEliminar, forzado.cantidades)
       : resolverAccionEliminarKds(platosChecked, platoStates, comandas, permisosEliminar);
     if (!r.ok) {
       alert(r.error);

@@ -62,15 +62,33 @@ export function platoSigueSeleccionableKds(plato) {
 export function indicesPlatosActivosComanda(comanda) {
   return (comanda?.platos || [])
     .map((p, i) => ({ p, i }))
-    .filter(({ p }) => p && p.eliminado !== true && p.anulado !== true)
+    .filter(({ p }) => platoSigueSeleccionableKds(p))
     .map(({ i }) => i);
 }
 
-export function esEliminarComandaCompletaKds(comanda, indicesSeleccionados) {
+function maxLineaComanda(comanda, index) {
+  const n = Number(comanda?.cantidades?.[index]);
+  if (Number.isFinite(n) && n > 0) return Math.floor(n);
+  const f = Number(comanda?.platos?.[index]?.cantidad);
+  return Number.isFinite(f) && f > 0 ? Math.floor(f) : 1;
+}
+
+/** Sin cantidad indicada, o cantidad >= la línea, la línea desaparece. */
+function lineaSeEliminaEntera(comanda, index, cantidades) {
+  if (!Array.isArray(cantidades) || !cantidades.length) return true;
+  const hit = cantidades.find((c) => Number(c?.index) === Number(index)
+    && (c.comandaId == null || c.comandaId === '' || String(c.comandaId) === String(comanda?._id)));
+  if (!hit) return true;
+  const q = Math.floor(Number(hit.cantidad));
+  if (!Number.isFinite(q) || q <= 0) return true;
+  return q >= maxLineaComanda(comanda, index);
+}
+
+export function esEliminarComandaCompletaKds(comanda, indicesSeleccionados, cantidades) {
   const activos = indicesPlatosActivosComanda(comanda);
   if (!activos.length) return false;
   const set = new Set((indicesSeleccionados || []).map((n) => Number(n)));
-  return activos.every((i) => set.has(i));
+  return activos.every((i) => set.has(i) && lineaSeEliminaEntera(comanda, i, cantidades));
 }
 
 function accionDeGrupo(comanda, indices, permisos) {
@@ -80,14 +98,16 @@ function accionDeGrupo(comanda, indices, permisos) {
   const comandaId = comanda?._id != null ? String(comanda._id) : null;
   if (tipo === 'comanda') {
     if (puedeComanda) return { ok: true, tipo, label: 'Eliminar comanda', comandaId, indices };
-    if (puedePlatos) return { ok: true, tipo: 'plato', label: 'Eliminar plato', comandaId, indices };
+    const unico = indicesPlatosActivosComanda(comanda).length <= 1;
     return {
       ok: false,
       tipo,
       comandaId,
       indices,
       bloqueadoPorPermiso: true,
-      error: 'No tienes permiso para eliminar la comanda. Quita algún plato de la selección o pide el permiso Eliminar comanda.',
+      error: unico
+        ? 'No tienes permiso para eliminar la comanda.'
+        : 'No tienes permiso para eliminar la comanda. Quita algún plato de la selección.',
     };
   }
   if (!puedePlatos) {
@@ -168,12 +188,12 @@ export function clasesBotonEliminarKds(config) {
 }
 
 /** Selección directa del modal de la tabla (una comanda, sus índices). */
-export function resolverEliminarSeleccionKds(comanda, indices, permisos = {}) {
+export function resolverEliminarSeleccionKds(comanda, indices, permisos = {}, cantidades) {
   const lista = [...new Set((indices || []).map((n) => Number(n)).filter((n) => Number.isInteger(n) && n >= 0))];
   if (!comanda?._id || !lista.length) {
     return { ok: false, error: 'Seleccione un plato de la tabla.' };
   }
-  const tipo = esEliminarComandaCompletaKds(comanda, lista) ? 'comanda' : 'plato';
+  const tipo = esEliminarComandaCompletaKds(comanda, lista, cantidades) ? 'comanda' : 'plato';
   const puedePlatos = permisos.eliminarPlatos !== false;
   const puedeComanda = permisos.eliminarComanda === true;
   if (tipo === 'comanda' && !puedeComanda) {

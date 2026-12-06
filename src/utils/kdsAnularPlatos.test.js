@@ -12,6 +12,7 @@ import {
   comandaIdDesdePlatosSeleccionados,
   haySeleccionEliminarPlatoKds,
   resolverEliminarPlatosKds,
+  resolverEliminarSeleccionKds,
   gruposPlatosSeleccionadosKds,
   lotesEliminarKds,
   etiquetaBotonEliminarKds,
@@ -162,12 +163,19 @@ describe('kdsAnularPlatos', () => {
     expect(resolverAccionEliminarKds(new Map(), new Map([[`${id}-0`, 'seleccionado']]), [cinco], permsAmbos).tipo).toBe('plato');
     const statesAll = new Map([[`${id}-0`, 'seleccionado'], [`${id}-1`, 'seleccionado'], [`${id}-2`, 'seleccionado'], [`${id}-3`, 'seleccionado'], [`${id}-4`, 'seleccionado']]);
     expect(resolverAccionEliminarKds(new Map(), statesAll, [cinco], permsAmbos).label).toBe('Eliminar comanda');
-    expect(resolverAccionEliminarKds(new Map(), statesAll, [cinco], { eliminarPlatos: true, eliminarComanda: false }).ok).toBe(true);
-    expect(resolverAccionEliminarKds(new Map(), statesAll, [cinco], { eliminarPlatos: true, eliminarComanda: false }).label).toBe('Eliminar plato');
-    expect(hayBotonEliminarKds(new Map(), statesAll, [cinco], { eliminarPlatos: true, eliminarComanda: false })).toBe(true);
+    expect(resolverAccionEliminarKds(new Map(), statesAll, [cinco], { eliminarPlatos: true, eliminarComanda: false }).ok).toBe(false);
+    expect(hayBotonEliminarKds(new Map(), statesAll, [cinco], { eliminarPlatos: true, eliminarComanda: false })).toBe(false);
+    const dos = { _id: id, platos: [{}, {}] };
+    expect(resolverAccionEliminarKds(new Map(), new Map([[`${id}-0`, 'seleccionado']]), [dos], { eliminarPlatos: true, eliminarComanda: false }).ok).toBe(true);
+    expect(resolverAccionEliminarKds(new Map(), new Map([[`${id}-0`, 'seleccionado'], [`${id}-1`, 'seleccionado']]), [dos], { eliminarPlatos: true, eliminarComanda: false }).ok).toBe(false);
     const unica = { _id: id, platos: [{}] };
-    expect(resolverAccionEliminarKds(new Map(), new Map([[`${id}-0`, 'seleccionado']]), [unica], { eliminarPlatos: true, eliminarComanda: false }).ok).toBe(true);
-    expect(resolverAccionEliminarKds(new Map(), new Map([[`${id}-0`, 'seleccionado']]), [unica], { eliminarPlatos: true, eliminarComanda: false }).label).toBe('Eliminar plato');
+    expect(resolverAccionEliminarKds(new Map(), new Map([[`${id}-0`, 'seleccionado']]), [unica], { eliminarPlatos: true, eliminarComanda: false }).ok).toBe(false);
+    const quedaUno = { _id: id, platos: [{ estado: 'pedido' }, { estado: 'entregado' }] };
+    expect(resolverAccionEliminarKds(new Map(), new Map([[`${id}-0`, 'seleccionado']]), [quedaUno], { eliminarPlatos: true, eliminarComanda: false }).ok).toBe(false);
+    const doble = { _id: id, platos: [{}], cantidades: [2] };
+    const sinComanda = { eliminarPlatos: true, eliminarComanda: false };
+    expect(resolverEliminarSeleccionKds(doble, [0], sinComanda, [{ index: 0, cantidad: 1 }]).tipo).toBe('plato');
+    expect(resolverEliminarSeleccionKds(doble, [0], sinComanda, [{ index: 0, cantidad: 2 }]).ok).toBe(false);
     expect(resolverAccionEliminarKds(new Map(), new Map([[`${id}-0`, 'seleccionado']]), [unica], { eliminarPlatos: false, eliminarComanda: true }).ok).toBe(true);
     expect(resolverAccionEliminarKds(new Map(), new Map([[`${id}-0`, 'seleccionado']]), [unica], { eliminarPlatos: false, eliminarComanda: true }).label).toBe('Eliminar comanda');
     expect(resolverAccionEliminarKds(new Map(), new Map(), [cinco], { eliminarPlatos: true, eliminarComanda: true }).ok).toBe(false);

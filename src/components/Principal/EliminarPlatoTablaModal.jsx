@@ -113,23 +113,24 @@ export default function EliminarPlatoTablaModal({
   const input = nightMode ? 'bg-gray-800 text-white border-gray-600' : 'bg-white text-gray-900 border-gray-300';
   const filaSel = filas.find((f) => String(f.comanda._id) === String(comandaId));
   const comandaSel = filaSel?.comanda;
+  const cantidadesSel = comandaSel
+    ? indices.map((index) => {
+      const max = maxLinea(comandaSel, index, comandaSel.platos?.[index]);
+      return { index, cantidad: qtyMap[claveQty(comandaId, index)] ?? max };
+    })
+    : [];
   const bajaCompleta = comandaSel && indices.length > 0 && indicesPlatosActivosComanda(comandaSel).every((i) => {
     if (!indices.includes(i)) return false;
     const plato = comandaSel.platos?.[i];
     const max = maxLinea(comandaSel, i, plato);
     return (qtyMap[claveQty(comandaId, i)] ?? max) >= max;
   });
-  let accion = comandaSel
+  const accion = comandaSel
     ? resolverEliminarSeleccionKds(comandaSel, indices, {
       eliminarPlatos: puedePlatos,
       eliminarComanda: puedeComanda,
-    })
+    }, cantidadesSel)
     : null;
-  if (accion?.ok && accion.tipo === 'comanda' && !bajaCompleta) {
-    accion = puedePlatos
-      ? { ...accion, tipo: 'plato', label: 'Eliminar plato' }
-      : { ...accion, ok: false, error: 'No tienes permiso para eliminar platos.' };
-  }
 
   const elegir = (id, lista, comanda) => {
     setComandaId(String(id));

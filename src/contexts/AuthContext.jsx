@@ -31,6 +31,36 @@ const VIEW_MODE_KEY = 'cocinaViewMode';
 const MONITOR_AUTH_STORAGE_KEY = 'cocinaMonitorAuth';
 // Token de dispositivo emparejado por TV (persiste entre reinicios).
 const MONITOR_DEVICE_TOKEN_KEY = 'cocinaMonitorDeviceToken';
+const DEVICE_ID_KEY = 'cocinaDeviceId';
+
+function idDispositivoCocina() {
+  try {
+    let id = localStorage.getItem(DEVICE_ID_KEY);
+    if (!id) {
+      id = (window.crypto?.randomUUID && window.crypto.randomUUID())
+        || `coc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      localStorage.setItem(DEVICE_ID_KEY, id);
+    }
+    return id;
+  } catch {
+    return null;
+  }
+}
+
+function nombreDispositivoCocina() {
+  const ua = navigator.userAgent || '';
+  let nav = 'Navegador';
+  if (/Edg\//.test(ua)) nav = 'Edge';
+  else if (/Chrome\//.test(ua)) nav = 'Chrome';
+  else if (/Firefox\//.test(ua)) nav = 'Firefox';
+  else if (/Safari\//.test(ua)) nav = 'Safari';
+  const so = /Android/i.test(ua) ? 'Android'
+    : /iPhone|iPad/i.test(ua) ? 'iOS'
+    : /Windows/i.test(ua) ? 'Windows'
+    : /Mac/i.test(ua) ? 'Mac'
+    : '';
+  return [so, nav].filter(Boolean).join(' ') || nav;
+}
 
 // Configuración de seguridad
 // v2.0: App Cocina usa sesion persistente - sin logout por inactividad
@@ -506,7 +536,10 @@ export const AuthProvider = ({ children }) => {
       const serverUrl = getServerBaseUrl();
       const response = await axios.post(`${serverUrl}/api/admin/cocina/auth`, { 
         username, 
-        password 
+        password,
+        deviceId: idDispositivoCocina(),
+        deviceName: nombreDispositivoCocina(),
+        plataforma: 'web',
       }, {
         timeout: 10000,
         headers: {
