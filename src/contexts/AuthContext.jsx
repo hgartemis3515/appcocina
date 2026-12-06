@@ -205,7 +205,30 @@ export const AuthProvider = ({ children }) => {
    * Cierra sesión completamente
    * @param {boolean} keepRemembered - Si true, mantiene el usuario recordado
    */
-  const logout = useCallback((keepRemembered = true) => {
+  const logout = useCallback((keepRemembered = true, opts) => {
+    if (opts && opts.auditar) {
+      try {
+        const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+        const auth = raw ? JSON.parse(raw) : null;
+        const tok = auth?.token;
+        if (tok) {
+          fetch(`${getServerBaseUrl()}/api/admin/auth/logout`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${tok}`,
+            },
+            body: JSON.stringify({
+              app: 'cocina',
+              deviceId: idDispositivoCocina(),
+              deviceName: nombreDispositivoCocina(),
+              plataforma: 'web',
+            }),
+            keepalive: true,
+          }).catch(() => {});
+        }
+      } catch { /* el cierre local sigue */ }
+    }
     clearSecurityTimers();
     localStorage.removeItem(AUTH_STORAGE_KEY);
     localStorage.removeItem(KDS_CONFIG_KEY);

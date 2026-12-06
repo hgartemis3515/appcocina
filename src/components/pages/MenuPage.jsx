@@ -53,7 +53,7 @@ const MenuPage = ({ onNavigate }) => {
 
   const handleLogout = () => {
     if (window.confirm('¿Está seguro que desea cerrar sesión?')) {
-      logout();
+      logout(true, { auditar: true });
     }
   };
 
