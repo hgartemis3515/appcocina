@@ -15,6 +15,7 @@ import MonitorEmptyState from './MonitorEmptyState';
 import MonitorConfigPanel from './MonitorConfigPanel';
 import SearchBar from '../additionals/SearchBar';
 import AlertaInventarioFranja from './AlertaInventarioFranja';
+import StockInventarioFranja from '../inventario/StockInventarioFranja';
 import useCocinaMonitorTimer from '../../hooks/useCocinaMonitorTimer';
 import { calcularSegundos, nivelAlerta } from '../../hooks/useCocinaMonitorTimer';
 import { asignarNumeroGlobal, colorLineaDesdeId, obtenerCantidadLinea } from '../../utils/numeracionTimersMonitor';
@@ -115,6 +116,8 @@ const DEFAULT_CONFIG = {
   tamanioFuenteContadorGuarniciones: null,
   fuenteFamiliaContadorGuarniciones: null,
   contadorGuarnicionesClaves: ['arroz', 'papa frita', 'ensalada'],
+  stockInventarioActivo: false,
+  stockInventarioClaves: [],
   mostrarTitulosListasSplit: false,
   tituloListaPlatos: 'PLATOS',
   tituloListaGuarniciones: 'Lista de Guarniciones',
@@ -992,6 +995,9 @@ const CocinaMonitorLayout = ({
     : null;
 
   const mostrarContadorGuarniciones = configVisual.ocultarBuscadorPlatos === true;
+  const stockFranjaOn = configVisual.stockInventarioActivo === true
+    && Array.isArray(configVisual.stockInventarioClaves)
+    && configVisual.stockInventarioClaves.length > 0;
 
   const itemsGuarnicionRaw = useMemo(
     () => {
@@ -1819,11 +1825,20 @@ const CocinaMonitorLayout = ({
             }}
           />
           {configVisual.ocultarBuscadorPlatos === true ? (
+            stockFranjaOn ? (
+              <StockInventarioFranja
+                claves={configVisual.stockInventarioClaves}
+                getToken={getToken}
+                colorTexto={colorTextoPrincipal}
+                colorAcento={colorAcento}
+              />
+            ) : (
             <ContadorGuarnicionesBar
               filas={filasContadorGuarniciones}
               configVisual={configVisual}
               colorTextoSecundario={colorTextoSecundario}
             />
+            )
           ) : onSearchChange ? (
             <SearchBar
               variant="monitor"
@@ -1844,9 +1859,17 @@ const CocinaMonitorLayout = ({
               }}
             />
           ) : null}
+          {configVisual.ocultarBuscadorPlatos !== true && stockFranjaOn ? (
+            <StockInventarioFranja
+              claves={configVisual.stockInventarioClaves}
+              getToken={getToken}
+              colorTexto={colorTextoPrincipal}
+              colorAcento={colorAcento}
+            />
+          ) : null}
         </div>
       )}
-      {modoFijo && configVisual.ocultarBuscadorPlatos === true && (
+      {modoFijo && (stockFranjaOn || configVisual.ocultarBuscadorPlatos === true) && (
         <div
           style={{
             padding: '8px 24px',
@@ -1857,11 +1880,20 @@ const CocinaMonitorLayout = ({
             minHeight: '48px',
           }}
         >
-          <ContadorGuarnicionesBar
-            filas={filasContadorGuarniciones}
-            configVisual={configVisual}
-            colorTextoSecundario={colorTextoSecundario}
-          />
+          {stockFranjaOn ? (
+            <StockInventarioFranja
+              claves={configVisual.stockInventarioClaves}
+              getToken={getToken}
+              colorTexto={colorTextoPrincipal}
+              colorAcento={colorAcento}
+            />
+          ) : (
+            <ContadorGuarnicionesBar
+              filas={filasContadorGuarniciones}
+              configVisual={configVisual}
+              colorTextoSecundario={colorTextoSecundario}
+            />
+          )}
         </div>
       )}
 

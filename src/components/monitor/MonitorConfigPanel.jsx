@@ -29,6 +29,7 @@ import {
   textoNombreConCantidadGuarnicion,
 } from '../../utils/guarnicionesKds';
 import NombreConCorte from './NombreConCorte';
+import StockInventarioSelector from '../inventario/StockInventarioSelector';
 
 const FUENTES_DISPONIBLES = [
   { id: 'inter', label: 'Inter (default)', value: 'Inter, system-ui, sans-serif' },
@@ -521,6 +522,17 @@ const MonitorConfigPanel = ({
   return (
     <div style={{ padding: '16px 24px 20px' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '24px 32px' }}>
+        <div style={{ width: '100%', flex: '1 1 100%' }}>
+          <StockInventarioSelector
+            configVisual={configVisual}
+            guardar={guardar}
+            getToken={getToken}
+            colorFondo={colorFondo}
+            colorTexto={colorTextoPrincipal}
+            colorSec={colorTextoSecundario}
+            colorAcento={colorAcento}
+          />
+        </div>
         {/* Diseño de lista */}
         <Section title="Diseño de lista" colorAcento={colorAcento}>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'flex-end' }}>

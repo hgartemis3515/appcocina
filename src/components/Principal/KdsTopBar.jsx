@@ -12,7 +12,9 @@ import {
   FaEllipsisV,
   FaTrash,
   FaCalendarAlt,
+  FaBoxes,
 } from "react-icons/fa";
+import StockInventarioModal from "../inventario/StockInventarioModal";
 import BotonCandadoCocina from "../common/BotonCandadoCocina";
 import ChatFabCocina from "../Chat/ChatFabCocina";
 
@@ -73,6 +75,7 @@ const KdsTopBar = ({
   sosActivo = false,
 }) => {
   const [overflowOpen, setOverflowOpen] = useState(false);
+  const [stockAbierto, setStockAbierto] = useState(false);
   const overflowRef = useRef(null);
 
   // Cerrar el menú overflow al hacer click fuera
@@ -212,6 +215,16 @@ const KdsTopBar = ({
           {isFullscreen ? <FaCompress /> : <FaExpand />}
         </button>
 
+        <button
+          onClick={() => setStockAbierto(true)}
+          className={primaryBtn}
+          title="Stock"
+          aria-label="Stock"
+        >
+          <FaBoxes />
+          <span className="hidden sm:inline">STOCK</span>
+        </button>
+
         {/* Buscar */}
         <button
           onClick={onToggleSearch}
@@ -347,6 +360,7 @@ const KdsTopBar = ({
           )}
         </div>
       </div>
+      {stockAbierto ? <StockInventarioModal onClose={() => setStockAbierto(false)} /> : null}
     </header>
   );
 };

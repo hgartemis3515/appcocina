@@ -15,6 +15,7 @@ import DesplegarMonitoresPage from './pages/DesplegarMonitoresPage';
 import DistribuirCocinaMonitoresPage from './pages/DistribuirCocinaMonitoresPage';
 import ProtectedRoute from './common/ProtectedRoute';
 import PantallaBloqueoOverlay from './common/PantallaBloqueoOverlay';
+import TecladoBuscador from './common/TecladoBuscador';
 import CargaCocina from './CargaCocina';
 import AlertaOverlayCocina from './Alertas/AlertaOverlayCocina';
 import NoticiaDelDia from './NoticiaDelDia';
@@ -372,6 +373,7 @@ const App = () => {
         <ConfigProvider>
           <AppRouter />
           <PantallaBloqueoOverlay />
+          <TecladoBuscador />
         </ConfigProvider>
       </PantallaBloqueoProvider>
     </AuthProvider>
