@@ -95,7 +95,9 @@ const AppRouter = () => {
         return;
       }
       if (vistaPanel === 'comandas') {
-        setCurrentView('COCINA');
+        // Misma tabla KDS que "Ver Comandas": con el flag activo (o por defecto)
+        // debe ser Vista Supervisor para que SOS no desaparezca (admin/Flor).
+        setCurrentView(ocultarTablasKdsMenosSupervisor ? 'COCINA_SUPERVISOR' : 'COCINA');
         return;
       }
       if (vistaPanel === 'ver-cocina') {
@@ -171,7 +173,6 @@ const AppRouter = () => {
 
   useEffect(() => {
     if (!ocultarTablasKdsMenosSupervisor) return;
-    if (new URLSearchParams(window.location.search).get('vista') === 'comandas') return;
     if (currentView === 'COCINA' || currentView === 'COCINA_PERSONALIZADA') {
       setCurrentView('COCINA_SUPERVISOR');
     }

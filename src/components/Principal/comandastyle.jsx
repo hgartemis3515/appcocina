@@ -208,7 +208,13 @@ const ComandaStyle = ({
   const [fechaActual, setFechaActual] = useState(moment().tz("America/Lima"));
   const [isFullscreen, setIsFullscreen] = useState(true);
   const [currentPage, setCurrentPage] = useState(0);
-  const [sosTablaOn, setSosTablaOn] = useState(() => (isSupervisorView ? leerSosTablaLocal() : false));
+  // SOS: no solo Vista Supervisor. Admin/supervisor (p. ej. Flor vía ?vista=comandas)
+  // debe ver el botón aunque el deep link abra Vista General.
+  const puedeUsarSos = isSupervisorView
+    || userRole === 'admin'
+    || userRole === 'supervisor'
+    || hasPermission('ver-vista-supervisor-cocina');
+  const [sosTablaOn, setSosTablaOn] = useState(() => (puedeUsarSos ? leerSosTablaLocal() : false));
   const [sosModalOpen, setSosModalOpen] = useState(false);
   const [sosHighlightId, setSosHighlightId] = useState(null);
   const [sosHighlightPlatoIndex, setSosHighlightPlatoIndex] = useState(null);
@@ -219,7 +225,11 @@ const ComandaStyle = ({
   const sosMarkRef = useRef({ id: null, idx: null });
   sosMarkRef.current = { id: sosHighlightId, idx: sosHighlightPlatoIndex };
   const [pendingScroll, setPendingScroll] = useState(null);
-  const sosCocineras = useSosCocineras({ canToggle: isSupervisorView, enabled: isSupervisorView });
+  const sosCocineras = useSosCocineras({ canToggle: puedeUsarSos, enabled: puedeUsarSos });
+  useEffect(() => {
+    if (!puedeUsarSos) return;
+    setSosTablaOn(leerSosTablaLocal());
+  }, [puedeUsarSos]);
   const [showSearch, setShowSearch] = useState(false);
   const [selectedOrders, setSelectedOrders] = useState(new Set());
   const [showEntregadoConfirm, setShowEntregadoConfirm] = useState(false);
@@ -1907,7 +1917,7 @@ const ComandaStyle = ({
   );
 
   const gruposSosTabla = useMemo(() => {
-    if (!isSupervisorView || !sosTablaOn) return [];
+    if (!puedeUsarSos || !sosTablaOn) return [];
     const mapaTabla = mapaIndiceTablaKds(comandasVisiblesTablaKds(todasComandas));
     const grupoSosDePlato = (plato) => {
       const ids = [plato?.platoId, plato?.plato?.id, plato?.plato?._id, plato?.plato];
@@ -1929,7 +1939,7 @@ const ComandaStyle = ({
         (mapaColaCocineros?.get(`${comandaId}-${platoIndex}`) ?? null) === 1,
       esTablaUnoODos: (comandaId) => mapaTabla.get(String(comandaId)) === 1 || mapaTabla.get(String(comandaId)) === 2,
     });
-  }, [isSupervisorView, sosTablaOn, todasComandas, usarNombreCocinaEnTablaKds, hayFiltroActivo, getPlatosVisibles, mapaColaCocineros, sosCategoriasAlFinal, mapaGrupoSos]);
+  }, [puedeUsarSos, sosTablaOn, todasComandas, usarNombreCocinaEnTablaKds, hayFiltroActivo, getPlatosVisibles, mapaColaCocineros, sosCategoriasAlFinal, mapaGrupoSos]);
 
   const irAGrupoSos = useCallback((grupo) => {
     if (!grupo?.comandaIdMasAntigua) return;
@@ -1990,7 +2000,7 @@ const ComandaStyle = ({
   }, []);
 
   useEffect(() => {
-    if (!isSupervisorView || !sosTablaOn) return undefined;
+    if (!puedeUsarSos || !sosTablaOn) return undefined;
     let vivo = true;
     (async () => {
       try {
@@ -2016,7 +2026,7 @@ const ComandaStyle = ({
     return () => {
       vivo = false;
     };
-  }, [isSupervisorView, sosTablaOn, getToken]);
+  }, [puedeUsarSos, sosTablaOn, getToken]);
 
   useEffect(() => {
     if (!modalClaveSos && !Object.keys(familiasAbiertas).length) return;
@@ -4620,8 +4630,8 @@ const ComandaStyle = ({
           setPpaSidebarOpen(false);
           setReservaSidebarOpen(prev => !prev);
         }}
-        onOpenSos={isSupervisorView ? () => setSosModalOpen(true) : undefined}
-        sosActivo={isSupervisorView && (sosTablaOn || sosCocineras.activo)}
+        onOpenSos={puedeUsarSos ? () => setSosModalOpen(true) : undefined}
+        sosActivo={puedeUsarSos && (sosTablaOn || sosCocineras.activo)}
       />
 
       {/* Barra de búsqueda (opcional, se puede ocultar) */}
@@ -5343,7 +5353,7 @@ const ComandaStyle = ({
           onCerrar={() => setPadAutorizacion(null)}
           onConfirmar={confirmarAutorizacionOrden}
         />
-        {isSupervisorView && sosTablaOn && (
+        {puedeUsarSos && sosTablaOn && (
           <SosTablaSidebar
             grupos={gruposSosTabla}
             nightMode={nightMode}
@@ -5395,7 +5405,7 @@ const ComandaStyle = ({
         />
       )}
 
-      {isSupervisorView && (
+      {puedeUsarSos && (
         <SosModoModal
           open={sosModalOpen}
           nightMode={nightMode}
