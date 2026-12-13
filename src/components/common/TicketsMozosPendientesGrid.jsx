@@ -11,7 +11,8 @@ import {
 } from '../../utils/ticketSort';
 import { getComandaDisplayLabel } from '../../utils/ticketComandaDisplay';
 import { formatCurrency, formatTime, tipoBadge, estadoEntregaComandaTicket, estadoEntregaTickets, ticketTieneExtraLlevar, ticketsForzablesDeGrupo } from '../../utils/ticketAprobacionUi';
-import { totalesVistaTicket, resumenKpisTickets, saldoPendienteTicket, saldoPendienteTicketsUnicos } from '../../utils/ticketTotales';
+import { totalesVistaTicket, resumenKpisTickets } from '../../utils/ticketTotales';
+import BotonVerEntregaPlatos from './ModalPlatosEntrega';
 
 function BadgeEstadoComanda({ meta }) {
   const entregado = !!meta?.entregado;
@@ -83,9 +84,6 @@ function FilaTicket({
 }) {
   const badge = tipoBadge(ticket.tipo);
   const { neto } = totalesVistaTicket(ticket);
-  // BUG_PAGO_PARCIAL_TABLA: saldo vivo por cobrar (backend) — pagos parciales
-  const saldoPend = saldoPendienteTicket(ticket);
-  const mostrarSaldoPend = saldoPend != null && saldoPend > 0;
   const estadoComanda = estadoEntregaComandaTicket(ticket);
   return (
     <tr
@@ -141,9 +139,14 @@ function FilaTicket({
       </td>
       <td className="px-2 py-0.5 text-right text-white font-semibold text-xs whitespace-nowrap">
         {formatCurrency(neto)}
-        {mostrarSaldoPend && (
-          <div className="text-[9px] text-amber-300 font-semibold">Pend: {formatCurrency(saldoPend)}</div>
-        )}
+        <div className="mt-0.5 flex justify-end">
+          <BotonVerEntregaPlatos
+            compact
+            tickets={[ticket]}
+            titulo={getComandaDisplayLabel(ticket)}
+            mesa={mesa != null ? `Mesa ${mesa}` : 'Mesa'}
+          />
+        </div>
       </td>
     </tr>
   );
@@ -314,6 +317,14 @@ function CuadroMozo({
                     </td>
                     <td className="px-2 py-0.5 text-right text-amber-300 font-bold text-xs whitespace-nowrap">
                       {formatCurrency(pendienteFila)}
+                      <div className="mt-0.5 flex justify-end">
+                        <BotonVerEntregaPlatos
+                          compact
+                          tickets={fila.tickets}
+                          titulo={`GRUPO ${fila.label || ''}`.trim()}
+                          mesa={mesaLabel === '—' ? 'Mesa' : `Mesa ${mesaLabel}`}
+                        />
+                      </div>
                     </td>
                   </tr>
                   {expandido && fila.tickets.map((ticket) => (

@@ -16,7 +16,8 @@ import {
 import PlatoTicketItem from './PlatoTicketItem';
 import { estiloCuerpoSegunReserva } from '../../utils/estiloTicketsTabla';
 import TicketComandaDetalleModal from './TicketComandaDetalleModal';
-import { platosTicketVisibles, saldoPendienteTicket, totalesVistaTicket } from '../../utils/ticketTotales';
+import { platosTicketVisibles, totalesVistaTicket } from '../../utils/ticketTotales';
+import BotonVerEntregaPlatos from './ModalPlatosEntrega';
 import {
   clasesFilaTicketAvanzado,
   loadFilasTicketVerde,
@@ -193,9 +194,6 @@ function FilaTicketAvanzado({
   const platosVis = platosTicketVisibles(ticket);
   const nPlatos = platosVis.length;
   const { neto, montoDesc } = totalesVistaTicket(ticket);
-  // BUG_PAGO_PARCIAL_TABLA: saldo vivo por cobrar (backend) — pagos parciales
-  const saldoPend = saldoPendienteTicket(ticket);
-  const mostrarSaldoPend = saldoPend != null && saldoPend > 0;
   return (
     <tr
       className={clasesFilaTicketAvanzado({
@@ -295,11 +293,14 @@ function FilaTicketAvanzado({
           <TotalCuentaCobro vista={vistaCobro} neto={neto} montoDesc={montoDesc} />
         </div>
         <div className="text-[11px] text-slate-400 font-normal">{nPlatos} plato{nPlatos !== 1 ? 's' : ''}</div>
-        {!vistaCobro && mostrarSaldoPend && (
-          <div className="text-[10px] text-amber-300 font-semibold whitespace-nowrap">
-            Pendiente: {formatCurrency(saldoPend)}
-          </div>
-        )}
+        <div className="mt-1 flex justify-end">
+          <BotonVerEntregaPlatos
+            compact
+            tickets={[ticket]}
+            titulo={comandaLabel}
+            mesa={etiquetaMesaTicket(ticket)}
+          />
+        </div>
       </td>
       <td className="px-3 py-2 text-xs text-slate-300 uppercase whitespace-nowrap">
         <div className="font-medium">{labelPagoTicket(ticket)}</div>
@@ -608,6 +609,14 @@ export default function TicketsAprobacionTable({
                         montoDesc={montoDesc}
                       />
                       <div className="text-[10px] text-gray-500 font-normal">{nPlatos} plato{nPlatos !== 1 ? 's' : ''}</div>
+                      <div className="mt-1 flex justify-end">
+                        <BotonVerEntregaPlatos
+                          compact
+                          tickets={fila.tickets}
+                          titulo={`GRUPO ${fila.label || ''}`.trim()}
+                          mesa={etiquetaMesaTicket(first)}
+                        />
+                      </div>
                     </td>
                     <td className="px-3 py-2 text-xs text-gray-400 uppercase">—</td>
                     <td className="px-3 py-2">

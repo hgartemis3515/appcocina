@@ -43,7 +43,8 @@ import {
   ticketReservaAnulada,
 } from '../../utils/ticketAprobacionUi';
 import { estiloCuerpoParaLlevarTickets, estiloCuerpoSegunReserva, estilosTextoTicketsTabla } from '../../utils/estiloTicketsTabla';
-import { platosTicketVisibles, resumenKpisTickets, saldoPendienteTicket, saldoPendienteTicketsUnicos, totalesVistaTicket } from '../../utils/ticketTotales';
+import { platosTicketVisibles, resumenKpisTickets, totalesVistaTicket } from '../../utils/ticketTotales';
+import BotonVerEntregaPlatos from '../common/ModalPlatosEntrega';
 import CobroFacturacionModal from '../common/CobroFacturacionModal';
 import { emitirComprobanteTicket, idsTicketsCobro } from '../../utils/facturacionCobro';
 import { apiGet, apiPost } from '../../config/apiClient';
@@ -955,9 +956,6 @@ export default function TicketsPpaPage({ onGoToMenu }) {
                 const quedanMasTickets = ticketsPendientesMismaMesa > 1;
                 const platosVis = platosTicketVisibles(ticket);
                 const { bruto, neto, montoDesc } = totalesVistaTicket(ticket);
-                // BUG_PAGO_PARCIAL_TABLA: saldo vivo por cobrar (backend) — pagos parciales
-                const saldoPend = saldoPendienteTicket(ticket);
-                const mostrarSaldoPend = saldoPend != null && saldoPend > 0;
                 const estadoComanda = estadoEntregaComandaTicket(ticket);
                 const selEliminar = modoEliminar && idsEliminar.includes(String(ticket._id));
                 const esReserva = ticketEsReserva(ticket);
@@ -1097,14 +1095,13 @@ export default function TicketsPpaPage({ onGoToMenu }) {
                           </div>
                         </div>
                       )}
-                      {mostrarSaldoPend && (
-                        <div className="mt-2 flex items-center justify-between text-xs bg-amber-900/40 border border-amber-500/30 rounded px-2 py-1.5">
-                          <span className="text-amber-300/90 font-medium">
-                            Pendiente por cobrar (comanda)
-                          </span>
-                          <span className="text-amber-200 font-bold">{formatCurrency(saldoPend)}</span>
-                        </div>
-                      )}
+                      <div className="mt-2 flex justify-end" onClick={(e) => e.stopPropagation()}>
+                        <BotonVerEntregaPlatos
+                          tickets={[ticket]}
+                          titulo={comandaLabel}
+                          mesa={etiquetaMesaTicket(ticket)}
+                        />
+                      </div>
                       {(ticket.metodoPago === 'efectivo' || String(ticket.tipoPago || '').toLowerCase() === 'efectivo') &&
                         (ticket.montoRecibido != null || ticket.vuelto != null) && (
                         <div className="mt-2 flex items-center justify-between text-xs bg-gray-900/50 rounded px-2 py-1.5">
@@ -1683,8 +1680,6 @@ export default function TicketsPpaPage({ onGoToMenu }) {
                   const grupoTicket = ticketParaDetalleGrupo(fila.tickets);
                   const platosGrupo = platosTicketVisibles(grupoTicket);
                   const { bruto, neto, montoDesc } = totalesVistaTicket(grupoTicket);
-                  // BUG_PAGO_PARCIAL_TABLA: saldo vivo por cobrar del grupo (únicos por comanda)
-                  const saldoPendGrupo = saldoPendienteTicketsUnicos(fila.tickets);
                   const estadoGrupo = estadoVisibleTickets(fila.tickets);
                   const primero = fila.tickets[0];
                   const grupoSel = modoEliminar && fila.tickets.every((t) => idsEliminar.includes(String(t._id)));
@@ -1825,12 +1820,13 @@ export default function TicketsPpaPage({ onGoToMenu }) {
                                 Grupo
                               </span>
                             </div>
-                            {saldoPendGrupo != null && saldoPendGrupo > 0 && (
-                              <div className="mt-2 flex items-center justify-between text-xs bg-amber-900/40 border border-amber-500/30 rounded px-2 py-1.5">
-                                <span className="text-amber-300/90 font-medium">Pendiente por cobrar (comandas)</span>
-                                <span className="text-amber-200 font-bold">{formatCurrency(saldoPendGrupo)}</span>
-                              </div>
-                            )}
+                            <div className="mt-2 flex justify-end" onClick={(e) => e.stopPropagation()}>
+                              <BotonVerEntregaPlatos
+                                tickets={fila.tickets}
+                                titulo={`GRUPO ${fila.label || ''}`.trim()}
+                                mesa={etiquetaMesaTicket(primero)}
+                              />
+                            </div>
                             {montoDesc > 0 && (
                               <div className="mt-1.5 space-y-0.5 text-xs">
                                 <div className="flex justify-between text-gray-400">

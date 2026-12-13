@@ -6,12 +6,13 @@
 import React, { useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FaCheck, FaTimes, FaClock, FaUtensils, FaShoppingBag, FaUser, FaMoneyBill, FaPrint, FaExclamationTriangle } from 'react-icons/fa';
+import BotonVerEntregaPlatos from '../common/ModalPlatosEntrega';
 import useTablaAprobacion from '../../hooks/useTablaAprobacion';
 import { useAuth } from '../../contexts/AuthContext';
 import SocketConnectionBadge from '../common/SocketConnectionBadge';
 import { getComandaDisplayLabel, getCantidadComandas, getInfoTicketMismaComanda } from '../../utils/ticketComandaDisplay';
 import PlatoTicketItem from '../common/PlatoTicketItem';
-import { platosTicketVisibles, totalesVistaTicket, saldoPendienteTicket } from '../../utils/ticketTotales';
+import { platosTicketVisibles, totalesVistaTicket } from '../../utils/ticketTotales';
 import CobroFacturacionModal from '../common/CobroFacturacionModal';
 import { emitirComprobanteTicket, idsTicketsCobro } from '../../utils/facturacionCobro';
 import BadgeNombreMozo from '../common/BadgeNombreMozo';
@@ -223,8 +224,6 @@ export default function PpaSidebar({ socket, onClose }) {
             const infoMismaComanda = getInfoTicketMismaComanda(ticket, items);
             const platosVis = platosTicketVisibles(ticket);
             const { bruto, neto, montoDesc } = totalesVistaTicket(ticket);
-            // BUG_PAGO_PARCIAL_TABLA: saldo vivo por cobrar (backend) — pagos parciales
-            const saldoPend = saldoPendienteTicket(ticket);
             return (
               <motion.div
                 key={ticket._id}
@@ -324,12 +323,13 @@ export default function PpaSidebar({ socket, onClose }) {
                       </div>
                     </div>
                   )}
-                  {saldoPend != null && saldoPend > 0 && (
-                    <div className="mt-2 flex items-center justify-between text-[11px] bg-amber-900/40 border border-amber-500/30 rounded px-2 py-1">
-                      <span className="text-amber-300/90 font-medium">Pendiente por cobrar</span>
-                      <span className="text-amber-200 font-bold">{formatCurrency(saldoPend)}</span>
-                    </div>
-                  )}
+                  <div className="mt-2 flex justify-end">
+                    <BotonVerEntregaPlatos
+                      tickets={[ticket]}
+                      titulo={comandaLabel}
+                      mesa={ticket.numMesa != null ? `Mesa ${ticket.numMesa}` : 'Mesa'}
+                    />
+                  </div>
                 </div>
 
                 {/* Acciones */}
