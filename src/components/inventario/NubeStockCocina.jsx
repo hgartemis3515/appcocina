@@ -43,12 +43,12 @@ function estiloPastilla(arrastrando, estilo, medida) {
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'stretch',
-    gap: 2,
+    gap: 0,
     width: 'max-content',
     maxWidth: medida.max,
     minWidth: Math.round(medida.max * 0.72),
-    minHeight: 32,
-    padding: `${medida.padY}px ${medida.padX}px ${medida.padY + 4}px`,
+    minHeight: 0,
+    padding: `${medida.padY}px ${medida.padX}px`,
     borderRadius: medida.radio,
     background: estilo.colorFondo,
     color: estilo.colorLetra,
@@ -187,7 +187,7 @@ export default function NubeStockCocina() {
       onContextMenu={(event) => event.preventDefault()}
       style={pastilla}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: medida.boton }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 0, lineHeight: 1 }}>
         <strong style={{ flex: 1, fontSize: medida.titulo, lineHeight: 1, whiteSpace: 'nowrap' }}>
           {items.length ? 'Stock' : (stock.listo ? 'Elige en Stock' : 'Stock')}
         </strong>
@@ -197,14 +197,14 @@ export default function NubeStockCocina() {
           onPointerDown={(event) => event.stopPropagation()}
           onClick={achicar}
           style={{
-            width: medida.boton,
-            height: medida.boton,
+            width: medida.titulo,
+            height: medida.titulo,
             flexShrink: 0,
             border: 0,
             borderRadius: 999,
             background: estilo.colorBorde,
             color: estilo.colorFondo,
-            fontSize: Math.max(14, medida.boton - 6),
+            fontSize: Math.max(12, medida.titulo - 4),
             fontWeight: 800,
             lineHeight: 1,
             cursor: 'pointer',
@@ -218,7 +218,7 @@ export default function NubeStockCocina() {
         <div style={{ fontSize: 10, fontWeight: 800, color: '#7c2d12' }}>Sin conexión</div>
       ) : null}
       {items.length ? (
-        <div style={{ marginTop: 2 }}>
+        <div>
           {items.map((it) => {
             const texto = String(it.texto || '');
             const bajo = esBajo(it) || texto === '0' || texto.indexOf('No hay stock') === 0;
@@ -229,11 +229,11 @@ export default function NubeStockCocina() {
                   display: 'flex',
                   gap: 6,
                   alignItems: 'baseline',
-                  padding: '2px 0',
+                  padding: '1px 0 0',
                   borderTop: `1px solid ${linea}`,
                 }}
               >
-                <span style={{ flex: '1 1 auto', minWidth: 0, fontWeight: 800, fontSize: medida.nombre, lineHeight: 1.2, overflowWrap: 'anywhere' }}>
+                <span style={{ flex: '1 1 auto', minWidth: 0, fontWeight: 800, fontSize: medida.nombre, lineHeight: 1.05, overflowWrap: 'anywhere' }}>
                   {it.nombre}
                 </span>
                 <span style={{ flex: '0 0 auto', textAlign: 'right', fontWeight: 800, fontSize: medida.numero, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums', color: bajo ? colorBajo : estilo.colorLetra }}>

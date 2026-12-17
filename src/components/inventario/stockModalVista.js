@@ -67,7 +67,7 @@ export function medidasNube(tam) {
   return {
     max: Math.round(n * 13),
     padX: Math.max(12, Math.round(n * 0.7)),
-    padY: Math.max(10, Math.round(n * 0.5)),
+    padY: 4,
     titulo: n,
     nombre: Math.max(12, n - 1),
     numero: n,
