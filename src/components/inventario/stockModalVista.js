@@ -1,5 +1,15 @@
 const CLAVE = 'kdsStockModalVista';
 const CLAVE_OCULTOS = 'kdsStockModalOcultos';
+const CLAVE_RE = /^[a-z0-9]+(?:-[a-z0-9]+){0,12}$/;
+
+export const EVENTO_VISTA_STOCK = 'kds-stock-vista';
+export const MAX_NUBE = 24;
+export const GROSORES_NUBE = [1, 2, 3, 4, 6];
+export const TAMS_NUBE = [
+  { id: 0, nombre: 'Chica' },
+  { id: 1, nombre: 'Media' },
+  { id: 2, nombre: 'Grande' },
+];
 
 export const TAMS_LETRA = [16, 18, 22, 26, 32];
 export const TAMS_NUMERO = [20, 28, 36, 48];
@@ -23,6 +33,51 @@ export const TINTAS = [
   { id: 'oscuro', valor: '#1a1200', nombre: 'Oscuro' },
 ];
 
+export const FONDOS_NUBE = [
+  { id: 'amarillo', valor: '#facc15', nombre: 'Amarillo' },
+  ...FONDOS,
+];
+
+export const BORDES_NUBE = [
+  { id: 'amarillo', valor: '#facc15', nombre: 'Amarillo' },
+  ...TINTAS,
+];
+
+export const LETRAS_NUBE = BORDES_NUBE;
+
+const MEDIDAS_NUBE = [
+  { max: 148, padX: 8, padY: 3, titulo: 11, nombre: 10, numero: 11, alto: 64, boton: 18 },
+  { max: 176, padX: 10, padY: 4, titulo: 12, nombre: 11, numero: 12, alto: 96, boton: 22 },
+  { max: 240, padX: 14, padY: 6, titulo: 15, nombre: 13, numero: 15, alto: 150, boton: 26 },
+];
+
+export function nubeEstiloVacio() {
+  return {
+    tam: 1,
+    grosor: 2,
+    colorFondo: '#facc15',
+    colorBorde: '#1a1200',
+    colorLetra: '#1a1200',
+  };
+}
+
+export function medidasNube(tam) {
+  return MEDIDAS_NUBE[tam === 0 || tam === 2 ? tam : 1];
+}
+
+function sanearNubeEstilo(raw) {
+  const base = nubeEstiloVacio();
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const tam = Number(src.tam);
+  base.tam = tam === 0 || tam === 2 ? tam : 1;
+  const grosor = Number(src.grosor);
+  base.grosor = GROSORES_NUBE.includes(grosor) ? grosor : 2;
+  base.colorFondo = colorHex(src.colorFondo) || base.colorFondo;
+  base.colorBorde = colorHex(src.colorBorde) || base.colorBorde;
+  base.colorLetra = colorHex(src.colorLetra) || base.colorLetra;
+  return base;
+}
+
 function vistaVacia() {
   return {
     orden: [],
@@ -36,7 +91,21 @@ function vistaVacia() {
       columnas: 0,
     },
     cuadros: {},
+    nube: [],
+    nubeEstilo: nubeEstiloVacio(),
   };
+}
+
+function sanearNube(raw) {
+  const vistos = new Set();
+  const out = [];
+  (Array.isArray(raw) ? raw : []).forEach((item) => {
+    const clave = String(item || '').trim().toLowerCase();
+    if (!CLAVE_RE.test(clave) || vistos.has(clave) || out.length >= MAX_NUBE) return;
+    vistos.add(clave);
+    out.push(clave);
+  });
+  return out;
 }
 
 function colorHex(valor) {
@@ -93,13 +162,24 @@ export function sanearVista(raw) {
     if (Object.keys(capa).length) cuadros[String(clave)] = capa;
   });
   base.cuadros = cuadros;
+  base.nube = sanearNube(src.nube);
+  base.nubeEstilo = sanearNubeEstilo(src.nubeEstilo);
   return base;
 }
 
 export function vistaTieneCambios(vista) {
   const v = sanearVista(vista);
   const d = vistaVacia();
-  if (v.orden.length || v.ocultos.length || Object.keys(v.cuadros).length) return true;
+  if (v.orden.length || v.ocultos.length || v.nube.length || Object.keys(v.cuadros).length) return true;
+  const estilo = v.nubeEstilo;
+  const baseEstilo = d.nubeEstilo;
+  if (
+    estilo.tam !== baseEstilo.tam
+    || estilo.grosor !== baseEstilo.grosor
+    || estilo.colorFondo !== baseEstilo.colorFondo
+    || estilo.colorBorde !== baseEstilo.colorBorde
+    || estilo.colorLetra !== baseEstilo.colorLetra
+  ) return true;
   return (
     v.modal.tamNombre !== d.modal.tamNombre
     || v.modal.tamNumero !== d.modal.tamNumero
@@ -137,7 +217,22 @@ export function guardarVista(vista) {
   const limpia = sanearVista(vista);
   localStorage.setItem(CLAVE, JSON.stringify(limpia));
   localStorage.setItem(CLAVE_OCULTOS, JSON.stringify(limpia.ocultos));
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(EVENTO_VISTA_STOCK, { detail: limpia }));
+  }
   return limpia;
+}
+
+export function vistaDesdeServidor(modal) {
+  const vista = sanearVista(modal);
+  const crudo = modal && typeof modal === 'object' ? modal : null;
+  if (!crudo || !Object.prototype.hasOwnProperty.call(crudo, 'nube')) {
+    vista.nube = leerVista().nube;
+  }
+  if (!crudo || !Object.prototype.hasOwnProperty.call(crudo, 'nubeEstilo')) {
+    vista.nubeEstilo = leerVista().nubeEstilo;
+  }
+  return vista;
 }
 
 export function ordenarItems(items, orden) {

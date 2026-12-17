@@ -3,17 +3,25 @@ import { horaStock, tokenCocina, useStockOperativo } from './useStockOperativo';
 import { getServerBaseUrl } from '../../config/apiConfig';
 import {
   FONDOS,
+  FONDOS_NUBE,
+  BORDES_NUBE,
+  LETRAS_NUBE,
   TAMS_LETRA,
   TAMS_NUMERO,
+  TAMS_NUBE,
+  GROSORES_NUBE,
   TINTAS,
   estiloDe,
+  MAX_NUBE,
   guardarVista,
   leerVista,
+  nubeEstiloVacio,
   ordenarItems,
   pasoTam,
   reordenarVisible,
   sanearVista,
   tintaLegible,
+  vistaDesdeServidor,
   vistaTieneCambios,
 } from './stockModalVista';
 
@@ -119,7 +127,7 @@ export default function StockInventarioModal({ onClose, getToken }) {
       const data = await res.json().catch(() => ({}));
       if (my !== secuenciaRef.current) return;
       if (!res.ok || data.success === false) throw new Error(data.error || 'No se pudo guardar la vista');
-      if (data.modal) guardarVista(data.modal);
+      if (data.modal) guardarVista(vistaDesdeServidor(data.modal));
     } catch (error) {
       if (my !== secuenciaRef.current) return;
       setVistaError(error.message || 'No se pudo guardar la vista del Stock');
@@ -137,7 +145,7 @@ export default function StockInventarioModal({ onClose, getToken }) {
   useEffect(() => {
     if (!stock.listo || pendientesRef.current > 0) return;
     if (stock.modalGuardado && stock.modal) {
-      const remota = sanearVista(stock.modal);
+      const remota = vistaDesdeServidor(stock.modal);
       setVista(remota);
       guardarVista(remota);
       return;
@@ -149,7 +157,7 @@ export default function StockInventarioModal({ onClose, getToken }) {
       setVista(local);
       guardarVistaServidor(local);
     } else if (stock.modal) {
-      setVista(sanearVista(stock.modal));
+      setVista(vistaDesdeServidor(stock.modal));
     }
   }, [stock.listo, stock.modalGuardado, stock.modal]);
 
@@ -158,6 +166,10 @@ export default function StockInventarioModal({ onClose, getToken }) {
     [stock.items, vista.orden]
   );
   const ocultos = useMemo(() => new Set(vista.ocultos || []), [vista.ocultos]);
+  const nubeSet = useMemo(
+    () => new Set((vista.nube || []).map((c) => String(c).toLowerCase())),
+    [vista.nube]
+  );
   const lista = useMemo(() => {
     const q = norm(busqueda);
     return todos.filter((it) => {
@@ -243,6 +255,23 @@ export default function StockInventarioModal({ onClose, getToken }) {
     commit({ ...vista, ocultos: Array.from(next) });
   };
 
+  const alternarNube = (clave) => {
+    const id = String(clave || '').trim().toLowerCase();
+    const next = (vista.nube || []).map((c) => String(c).toLowerCase());
+    const i = next.indexOf(id);
+    if (i >= 0) next.splice(i, 1);
+    else if (next.length >= MAX_NUBE) return;
+    else next.push(id);
+    commit({ ...vista, nube: next });
+  };
+
+  const ponerNube = (patch) => {
+    const estilo = { ...estiloNube, ...patch };
+    if (patch.colorFondo) estilo.colorLetra = tintaLegible(estilo.colorFondo, estilo.colorLetra);
+    if (patch.colorLetra) estilo.colorLetra = tintaLegible(estilo.colorFondo, patch.colorLetra);
+    commit({ ...vista, nubeEstilo: estilo });
+  };
+
   const ponerModal = (patch) => {
     const modal = { ...vista.modal, ...patch };
     if (patch.colorCuadro) modal.colorLetra = tintaLegible(modal.colorCuadro, modal.colorLetra);
@@ -284,6 +313,8 @@ export default function StockInventarioModal({ onClose, getToken }) {
         columnas: 0,
       },
       cuadros: {},
+      nube: vista.nube || [],
+      nubeEstilo: nubeEstiloVacio(),
     });
     setAjusteClave('');
   };
@@ -324,6 +355,7 @@ export default function StockInventarioModal({ onClose, getToken }) {
   };
 
   const columnas = Number(vista.modal.columnas) || 0;
+  const estiloNube = vista.nubeEstilo || nubeEstiloVacio();
 
   const bloqueApariencia = (capa, cambiar) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -419,10 +451,72 @@ export default function StockInventarioModal({ onClose, getToken }) {
       {vistaError ? <p style={{ color: '#fda4af', padding: '0 18px', fontSize: 16 }}>{vistaError}</p> : null}
       <div style={{ overflow: 'auto', flex: 1, paddingBottom: 120 }}>
         {personalizar ? (
-          <div style={{ margin: '0 18px 14px', padding: 14, borderRadius: 16, background: '#12121c', border: '1px solid #26263a', display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <p style={{ margin: 0, fontSize: 15, lineHeight: 1.4, color: '#c8c4b8' }}>
-              Arrastra el asa o usa Antes y Después. En cada categoría puedes meter productos sueltos, como las Inca Kola en Bebidas.
-            </p>
+          <div style={{ margin: '0 18px 14px', padding: 14, borderRadius: 16, background: '#12121c', border: '1px solid #26263a', display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div>
+                <div style={{ fontSize: 18, fontWeight: 800 }}>La nube</div>
+                <p style={{ margin: '4px 0 0', fontSize: 14, lineHeight: 1.35, color: '#c8c4b8' }}>
+                  Lo que flota en Ver comandas. En cada producto toca «A la nube».
+                </p>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {(vista.nube || []).map((clave) => {
+                  const marcado = todos.find((row) => String(row.clave).toLowerCase() === clave);
+                  return (
+                    <button key={clave} type="button" onClick={() => alternarNube(clave)} style={chip(false)}>
+                      {(marcado && marcado.nombre) || clave} · quitar
+                    </button>
+                  );
+                })}
+              </div>
+              {!(vista.nube || []).length ? (
+                <p style={{ margin: 0, fontSize: 14, color: '#8d8aa0' }}>Ninguno. Hasta {MAX_NUBE} productos.</p>
+              ) : null}
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: '#c8c4b8', marginBottom: 6 }}>Tamaño</div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {TAMS_NUBE.map((op) => (
+                    <button key={op.id} type="button" onClick={() => ponerNube({ tam: op.id })} style={chip(estiloNube.tam === op.id)}>{op.nombre}</button>
+                  ))}
+                </div>
+              </div>
+              <Paso
+                etiqueta="Grosor"
+                valor={estiloNube.grosor}
+                onMenos={() => ponerNube({ grosor: pasoTam(GROSORES_NUBE, estiloNube.grosor, -1) })}
+                onMas={() => ponerNube({ grosor: pasoTam(GROSORES_NUBE, estiloNube.grosor, 1) })}
+              />
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: '#c8c4b8', marginBottom: 6 }}>Color de la nube</div>
+                <Muestras opciones={FONDOS_NUBE} valor={estiloNube.colorFondo} onElegir={(valor) => ponerNube({ colorFondo: valor })} />
+              </div>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: '#c8c4b8', marginBottom: 6 }}>Color del borde</div>
+                <Muestras opciones={BORDES_NUBE} valor={estiloNube.colorBorde} onElegir={(valor) => ponerNube({ colorBorde: valor })} />
+              </div>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: '#c8c4b8', marginBottom: 6 }}>Color de la letra</div>
+                <Muestras opciones={LETRAS_NUBE} valor={estiloNube.colorLetra} onElegir={(valor) => ponerNube({ colorLetra: valor })} />
+              </div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, borderTop: '1px solid #26263a', paddingTop: 14 }}>
+              <div>
+                <div style={{ fontSize: 18, fontWeight: 800 }}>Los cuadros</div>
+                <p style={{ margin: '4px 0 0', fontSize: 14, lineHeight: 1.35, color: '#c8c4b8' }}>
+                  Cómo se ve esta pantalla. Arrastra el asa o usa Antes y Después.
+                </p>
+              </div>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: '#c8c4b8', marginBottom: 6 }}>Cuadros por fila</div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {[{ id: 0, nombre: 'Auto' }, { id: 2, nombre: '2' }, { id: 3, nombre: '3' }, { id: 4, nombre: '4' }].map((op) => (
+                    <button key={op.id} type="button" onClick={() => ponerModal({ columnas: op.id })} style={chip(columnas === op.id)}>{op.nombre}</button>
+                  ))}
+                </div>
+              </div>
+              {bloqueApariencia(vista.modal, ponerModal, false)}
+              <p style={{ margin: 0, fontSize: 14, color: '#8d8aa0' }}>Toca «Este cuadro» en un producto para darle color y tamaño propios. Auto deja el número en menta, o en ámbar si queda poco.</p>
+            </div>
             <form
               onSubmit={(event) => {
                 event.preventDefault();
@@ -431,31 +525,21 @@ export default function StockInventarioModal({ onClose, getToken }) {
                 guardarFamilia({ crear: { nombre } });
                 setNuevaFamilia('');
               }}
-              style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
+              style={{ display: 'flex', gap: 8, flexWrap: 'wrap', borderTop: '1px solid #26263a', paddingTop: 14 }}
             >
               <input
                 value={nuevaFamilia}
                 onChange={(event) => setNuevaFamilia(event.target.value)}
                 placeholder="Nueva categoría"
+                aria-label="Nueva categoría"
                 style={{ flex: '1 1 12rem', minHeight: 48, background: '#0a0a0f', color: '#f4f1ea', border: '1px solid #3a3a52', borderRadius: 12, padding: '0 12px', fontSize: 16 }}
               />
               <button type="submit" style={chip(true)}>Crear</button>
             </form>
             {familiaError ? <p style={{ margin: 0, color: '#fda4af', fontSize: 14 }}>{familiaError}</p> : null}
-            <div>
-              <div style={{ fontSize: 13, fontWeight: 800, color: '#c8c4b8', marginBottom: 6 }}>Cuadros por fila</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {[{ id: 0, nombre: 'Auto' }, { id: 2, nombre: '2' }, { id: 3, nombre: '3' }, { id: 4, nombre: '4' }].map((op) => (
-                  <button key={op.id} type="button" onClick={() => ponerModal({ columnas: op.id })} style={chip(columnas === op.id)}>{op.nombre}</button>
-                ))}
-              </div>
-            </div>
-            <div style={{ fontSize: 16, fontWeight: 800 }}>Todos los cuadros</div>
-            {bloqueApariencia(vista.modal, ponerModal, false)}
             <button type="button" onClick={restablecer} style={{ ...accion, alignSelf: 'flex-start', color: '#f3b4bc' }}>
               Restablecer estilo y orden
             </button>
-            <p style={{ margin: 0, fontSize: 14, color: '#8d8aa0' }}>Toca «Este cuadro» en un producto para darle color y tamaño propios. Auto deja el número en menta, o en ámbar si queda poco.</p>
           </div>
         ) : null}
         {!stock.listo && !stock.error ? <p style={{ color: '#a0a0b8', fontSize: 18, padding: 12 }}>Cargando…</p> : null}
@@ -606,7 +690,7 @@ export default function StockInventarioModal({ onClose, getToken }) {
                   <span style={{ minWidth: 0, flex: '1 1 auto' }}>
                     <span style={{ display: 'block', fontWeight: 800, fontSize: look.tamNombre, lineHeight: 1.2, color: look.letra, overflowWrap: 'anywhere' }}>{it.nombre}</span>
                     <span style={{ display: 'block', marginTop: 4, fontSize: 13, color: look.letra, opacity: 0.72 }}>
-                      {it.familia}{personalizar ? (oculto ? ' · Oculto' : ' · Visible') : ''}{look.propio ? ' · Propio' : ''}
+                      {it.familia}{personalizar ? (oculto ? ' · Oculto' : ' · Visible') : ''}{personalizar && nubeSet.has(id.toLowerCase()) ? ' · En la nube' : ''}{look.propio ? ' · Propio' : ''}
                     </span>
                   </span>
                   <span style={{ flex: '0 1 46%', minWidth: 0, textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontSize: texto.length > 6 ? Math.max(15, look.tamNumero - 8) : look.tamNumero, fontWeight: 800, lineHeight: 1.15, color: look.colorNumero, overflowWrap: 'anywhere' }}>
@@ -617,6 +701,20 @@ export default function StockInventarioModal({ onClose, getToken }) {
                 {personalizar ? (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, position: 'relative', zIndex: 1 }}>
                     <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={() => alternarOculto(id)} style={accion}>{oculto ? 'Mostrar' : 'Ocultar'}</button>
+                    <button
+                      type="button"
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={() => alternarNube(id)}
+                      disabled={!nubeSet.has(id.toLowerCase()) && (vista.nube || []).length >= MAX_NUBE}
+                      style={{
+                        ...accion,
+                        background: nubeSet.has(id.toLowerCase()) ? '#d4af37' : '#1c1c2b',
+                        color: nubeSet.has(id.toLowerCase()) ? '#1a1200' : '#f4f1ea',
+                        border: nubeSet.has(id.toLowerCase()) ? '1px solid #d4af37' : accion.border,
+                      }}
+                    >
+                      {nubeSet.has(id.toLowerCase()) ? 'En la nube' : 'A la nube'}
+                    </button>
                     <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={() => paso(id, -1, sec.items)} style={accion}>Antes</button>
                     <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={() => paso(id, 1, sec.items)} style={accion}>Después</button>
                     <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={() => setAjusteClave(activo ? '' : id)} style={{ ...accion, background: activo ? '#d4af37' : '#1c1c2b', color: activo ? '#1a1200' : '#f4f1ea' }}>Este cuadro</button>
