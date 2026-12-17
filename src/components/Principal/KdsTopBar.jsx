@@ -15,6 +15,13 @@ import {
   FaBoxes,
 } from "react-icons/fa";
 import StockInventarioModal from "../inventario/StockInventarioModal";
+import StockInventarioFranja from "../inventario/StockInventarioFranja";
+import { FormaStock } from "../inventario/StockChip";
+import { useStockMio } from "../inventario/useStockMio";
+import { useStockOperativo } from "../inventario/useStockOperativo";
+import { itemsDeClaves, resumenEstados } from "../inventario/estadoStock";
+
+const CLAVE_TIRA_OCULTA = "kdsStockTiraOculta";
 import BotonCandadoCocina from "../common/BotonCandadoCocina";
 import ChatFabCocina from "../Chat/ChatFabCocina";
 
@@ -78,6 +85,20 @@ const KdsTopBar = ({
   const [stockAbierto, setStockAbierto] = useState(false);
   const overflowRef = useRef(null);
 
+  // Stock (F3): habilitado por el admin; una sola instancia de useStockOperativo para tira, modal y selector.
+  const mio = useStockMio({ superficie: "comandas" });
+  const [tiraVisible, setTiraVisible] = useState(() => {
+    try { return localStorage.getItem(CLAVE_TIRA_OCULTA) !== "1"; } catch { return true; }
+  });
+  const cambiarTira = (v) => {
+    setTiraVisible(v);
+    try { localStorage.setItem(CLAVE_TIRA_OCULTA, v ? "0" : "1"); } catch { /* noop */ }
+  };
+  const misClaves = mio.soportado ? mio.claves : [];
+  const tiraOn = mio.habilitado && misClaves.length > 0 && tiraVisible;
+  const stock = useStockOperativo({ activo: mio.habilitado && (tiraOn || stockAbierto), claves: null });
+  const resumen = misClaves.length && stock.listo ? resumenEstados(itemsDeClaves(stock.items, misClaves)) : null;
+
   // Cerrar el menú overflow al hacer click fuera
   useEffect(() => {
     if (!overflowOpen) return undefined;
@@ -139,6 +160,7 @@ const KdsTopBar = ({
   };
 
   return (
+    <>
     <header
       className={`${bgHeader} ${textMain} border-b-2 ${borderMain} flex items-center gap-2 px-3 xs:px-4 sm:px-6 flex-shrink-0 z-50 relative shadow-lg`}
       style={{
@@ -215,15 +237,27 @@ const KdsTopBar = ({
           {isFullscreen ? <FaCompress /> : <FaExpand />}
         </button>
 
-        <button
-          onClick={() => setStockAbierto(true)}
-          className={primaryBtn}
-          title="Stock"
-          aria-label="Stock"
-        >
-          <FaBoxes />
-          <span className="hidden sm:inline">STOCK</span>
-        </button>
+        {mio.habilitado ? (
+          <button
+            onClick={() => setStockAbierto(true)}
+            className={primaryBtn}
+            title={resumen && (resumen.agotado || resumen.bajo) ? `Stock: ${resumen.agotado} agotados, ${resumen.bajo} bajos` : "Stock"}
+            aria-label="Stock"
+          >
+            <FaBoxes />
+            <span className="hidden sm:inline">STOCK</span>
+            {resumen && resumen.agotado ? (
+              <span className="stk-tono--agotado inline-flex items-center gap-0.5 font-bold" aria-hidden="true">
+                <FormaStock estado="agotado" />{resumen.agotado}
+              </span>
+            ) : null}
+            {resumen && resumen.bajo ? (
+              <span className="stk-tono--bajo inline-flex items-center gap-0.5 font-bold" aria-hidden="true">
+                <FormaStock estado="bajo" />{resumen.bajo}
+              </span>
+            ) : null}
+          </button>
+        ) : null}
 
         {/* Buscar */}
         <button
@@ -360,8 +394,45 @@ const KdsTopBar = ({
           )}
         </div>
       </div>
-      {stockAbierto ? <StockInventarioModal onClose={() => setStockAbierto(false)} /> : null}
+      {stockAbierto && mio.habilitado ? (
+        <StockInventarioModal
+          onClose={() => setStockAbierto(false)}
+          stock={stock}
+          mio={mio}
+          tiraVisible={tiraVisible}
+          onTiraVisible={cambiarTira}
+        />
+      ) : null}
     </header>
+    {tiraOn ? (
+      <div
+        className="flex-shrink-0"
+        style={{ background: "#0a0a0f", borderBottom: "1px solid #26263a", padding: "10px 12px 6px", minHeight: 56, display: "flex", alignItems: "center" }}
+      >
+        <StockInventarioFranja
+          claves={misClaves.slice(0, mio.max)}
+          stock={stock}
+          tamano="kds"
+          filas={1}
+          onMas={() => setStockAbierto(true)}
+          acciones={(
+            <button
+              type="button"
+              className="stk-btn"
+              onClick={() => cambiarTira(false)}
+              aria-label="Ocultar mi stock de la barra"
+              title="Ocultar mi stock de la barra"
+              style={{ flexShrink: 0, minWidth: 44, minHeight: 40, borderRadius: 10, border: "1px solid #3a3a52", background: "#1c1c2b", color: "#9ca3af", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+            >
+              <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <path d="M8 1.5v6M4.4 3.6a5.5 5.5 0 1 0 7.2 0" />
+              </svg>
+            </button>
+          )}
+        />
+      </div>
+    ) : null}
+    </>
   );
 };
 

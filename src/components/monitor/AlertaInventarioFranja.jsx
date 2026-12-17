@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { io } from 'socket.io-client';
 import { getServerBaseUrl } from '../../config/apiConfig';
+import { suscribirCocina } from '../inventario/socketCocina';
+import { FormaStock } from '../inventario/StockChip';
 
 /**
  * Franja de inventario crítico en Ver Cocina Completo y Personalizado.
  * No resta stock: solo muestra lo que el panel ya marcó.
+ * Mismo lenguaje que el chip «agotado» (✕ en cuadrado, fondo #3f1212, borde #ef4444): rojo con ✕ significa una sola cosa.
  */
 export default function AlertaInventarioFranja({ getToken }) {
   const [alertas, setAlertas] = useState([]);
@@ -21,16 +23,14 @@ export default function AlertaInventarioFranja({ getToken }) {
       })
       .catch(() => {});
 
-    const socket = io(`${getServerBaseUrl()}/cocina`, {
-      auth: { token },
-      transports: ['websocket', 'polling']
-    });
-    socket.on('inventario:alerta', (payload) => {
-      if (payload && Array.isArray(payload.alertas)) setAlertas(payload.alertas);
+    const soltar = suscribirCocina(token, {
+      'inventario:alerta': (payload) => {
+        if (payload && Array.isArray(payload.alertas)) setAlertas(payload.alertas);
+      },
     });
     return () => {
       vivo = false;
-      socket.disconnect();
+      soltar();
     };
   }, [getToken]);
 
@@ -40,18 +40,27 @@ export default function AlertaInventarioFranja({ getToken }) {
     <div
       style={{
         flexShrink: 0,
-        padding: '8px 16px',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 10,
+        padding: '10px 16px',
         background: '#3f1212',
         color: '#ffd6d6',
-        borderBottom: '1px solid #7a2424',
-        fontSize: 16,
+        borderTop: '2px solid #ef4444',
+        borderBottom: '2px solid #ef4444',
+        fontSize: 18,
         fontWeight: 700,
-        lineHeight: 1.4
+        lineHeight: 1.4,
       }}
     >
-      Alerta crítica
-      {' · '}
-      {alertas.map((a) => `${a.nombre} ${a.tipoProducto} ${a.saldo}`).join('  ·  ')}
+      <span style={{ color: '#ef4444', display: 'inline-flex' }}>
+        <FormaStock estado="agotado" className="stk-forma" />
+      </span>
+      <span>
+        <strong style={{ fontWeight: 800, letterSpacing: '0.04em' }}>ALERTA CRÍTICA</strong>
+        {' · '}
+        {alertas.map((a) => `${a.nombre} ${a.tipoProducto} ${a.saldo}`).join('  ·  ')}
+      </span>
     </div>
   );
 }

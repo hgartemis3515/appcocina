@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { io } from 'socket.io-client';
 import { getServerBaseUrl } from '../../config/apiConfig';
+import { itemsDeClaves } from './estadoStock';
+import { socketCocinaConectado, suscribirCocina } from './socketCocina';
 
 export function tokenCocina(getToken) {
   if (typeof getToken === 'function') {
@@ -60,12 +61,7 @@ export function useStockOperativo({ activo, claves, getToken }) {
         return;
       }
       if (revSocket.current !== visto) return cargar();
-      let items = data.items || [];
-      if (clavesKey) {
-        const porClave = {};
-        items.forEach((it) => { if (it && it.clave) porClave[it.clave] = it; });
-        items = clavesKey.split(',').map((clave) => porClave[clave]).filter(Boolean);
-      }
+      const items = clavesKey ? itemsDeClaves(data.items, clavesKey.split(',')) : (data.items || []);
       setEstado({
         items,
         familias: data.familias || [],
@@ -86,26 +82,23 @@ export function useStockOperativo({ activo, claves, getToken }) {
     cargar();
     const token = tokenCocina(getToken);
     if (!token) return undefined;
-    const socket = io(`${getServerBaseUrl()}/cocina`, {
-      auth: { token },
-      transports: ['websocket', 'polling'],
-    });
     let yaConecto = false;
-    socket.on('connect', () => {
-      setEstado((s) => ({ ...s, conectado: true }));
-      if (yaConecto) cargar();
-      yaConecto = true;
+    const soltar = suscribirCocina(token, {
+      connect: () => {
+        setEstado((s) => ({ ...s, conectado: true }));
+        if (yaConecto) cargar();
+        yaConecto = true;
+      },
+      disconnect: () => {
+        setEstado((s) => ({ ...s, conectado: false }));
+      },
+      'inventario:stock-actualizado': (payload) => {
+        if (payload && payload.revision) revSocket.current = payload.revision;
+        cargar();
+      },
     });
-    socket.on('disconnect', () => {
-      setEstado((s) => ({ ...s, conectado: false }));
-    });
-    socket.on('inventario:stock-actualizado', (payload) => {
-      if (payload && payload.revision) revSocket.current = payload.revision;
-      cargar();
-    });
-    return () => {
-      socket.disconnect();
-    };
+    yaConecto = socketCocinaConectado(token);
+    return soltar;
   }, [activo, cargar, getToken]);
 
   return estado;

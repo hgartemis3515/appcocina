@@ -1,0 +1,112 @@
+/* Chip de stock: cinco caras (diseno-visual.md §2). Solo transform/opacity animan; nada en bucle. */
+.stk-chip {
+  --stk-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  position: relative;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  background: #14141f;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 200ms ease, border-color 200ms ease, opacity 300ms ease;
+}
+.stk-chip--suficiente .stk-num { color: #5eead4; }
+.stk-chip--bajo { border-color: #facc15; }
+.stk-chip--bajo .stk-num, .stk-chip--bajo .stk-palabra, .stk-chip--bajo .stk-forma { color: #facc15; }
+.stk-chip--agotado { background: #3f1212; border-color: #ef4444; }
+.stk-chip--agotado .stk-num, .stk-chip--agotado .stk-palabra, .stk-chip--agotado .stk-nombre { color: #ffd6d6; }
+.stk-chip--agotado .stk-forma { color: #ef4444; }
+.stk-chip--sinDato { border-style: dashed; border-color: #4b5563; }
+.stk-chip--sinDato .stk-num, .stk-chip--sinDato .stk-palabra, .stk-chip--sinDato .stk-forma { color: #9ca3af; }
+.stk-chip--desconectado { border-color: #3a3a52; opacity: 0.55; }
+.stk-chip--desconectado .stk-num, .stk-chip--desconectado .stk-forma { color: #9ca3af; }
+.stk-chip--suficiente .stk-forma { color: #5eead4; }
+
+/* Tamaños: KDS (tablet a ~1 m, una línea) y TV (monitor a 2-3 m, dos líneas). */
+.stk-chip--kds { min-height: 40px; padding: 0 12px; gap: 8px; }
+.stk-chip--kds .stk-nombre { font-size: 16px; }
+.stk-chip--kds .stk-num { font-size: 24px; }
+.stk-chip--kds .stk-forma { width: 14px; height: 14px; }
+.stk-chip--tv { min-height: 64px; padding: 6px 16px; gap: 12px; }
+.stk-chip--tv .stk-nombre { font-size: 20px; }
+.stk-chip--tv .stk-num { font-size: 32px; }
+.stk-chip--tv .stk-forma { width: 18px; height: 18px; }
+.stk-chip--tv .stk-cuerpo { flex-direction: column; align-items: flex-start; gap: 0; }
+
+.stk-forma { flex-shrink: 0; width: 16px; height: 16px; }
+/* Solo el tono del estado (filas del selector, resumen del botón STOCK), sin la caja del chip. */
+.stk-tono--suficiente { color: #5eead4; }
+.stk-tono--bajo { color: #facc15; }
+.stk-tono--agotado { color: #f87171; }
+.stk-tono--sinDato, .stk-tono--desconectado { color: #9ca3af; }
+.stk-cuerpo { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.stk-nombre { font-weight: 700; color: inherit; overflow: hidden; text-overflow: ellipsis; max-width: 18ch; }
+.stk-valor { display: inline-flex; align-items: baseline; gap: 6px; }
+.stk-num { display: inline-block; font-weight: 800; line-height: 1.05; }
+.stk-unidad { font-size: 0.5em; font-weight: 600; color: #9ca3af; }
+.stk-chip--kds .stk-unidad { font-size: 14px; }
+.stk-chip--tv .stk-unidad { font-size: 16px; }
+.stk-palabra { font-weight: 800; letter-spacing: 0.04em; font-size: 0.8em; }
+.stk-par { display: inline-flex; flex-direction: column; align-items: flex-start; line-height: 1; }
+.stk-par small { font-size: 11px; font-weight: 700; color: #9ca3af; letter-spacing: 0.04em; }
+.stk-faltan { font-size: 13px; font-weight: 700; color: #ffd6d6; opacity: 0.85; }
+.stk-vacio { display: inline-block; width: 2ch; height: 0.7em; border-radius: 4px; background: #26263a; }
+
+/* Cambio de cantidad: el número nuevo entra desde abajo. */
+.stk-num--entra { animation: stk-num-entra 180ms var(--stk-ease); }
+@keyframes stk-num-entra { from { opacity: 0; transform: translateY(6px); } }
+
+/* Pasa a bajo: un solo pulso. */
+.stk-chip--pulso { animation: stk-pulso 240ms ease-out; }
+@keyframes stk-pulso { 50% { transform: scale(1.05); } }
+
+/* Pasa a agotado: anillo rojo que se abre y apaga dos veces y se detiene. */
+.stk-anillo {
+  position: absolute; inset: -6px; border-radius: 16px; border: 3px solid #ef4444;
+  opacity: 0; pointer-events: none;
+  animation: stk-anillo 400ms ease-out 2;
+}
+@keyframes stk-anillo { 0% { opacity: 0; transform: scale(0.96); } 50% { opacity: 1; } 100% { opacity: 0; transform: scale(1.04); } }
+
+/* Reposición: «+N» 3 s sobre el número. */
+.stk-mas {
+  position: absolute; top: -10px; right: 8px; padding: 1px 8px; border-radius: 999px;
+  background: #0f766e; color: #fff; font-size: 14px; font-weight: 800; pointer-events: none;
+  animation: stk-mas 3000ms ease-out forwards;
+}
+@keyframes stk-mas {
+  0% { opacity: 0; transform: translateY(4px); }
+  7% { opacity: 1; transform: translateY(0); }
+  95% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stk-num--entra { animation: stk-fade 120ms ease; }
+  .stk-chip--pulso { animation: none; }
+  .stk-anillo { display: none; }
+  .stk-mas { animation: stk-mas-quieto 3000ms linear forwards; }
+}
+@keyframes stk-fade { from { opacity: 0; } }
+@keyframes stk-mas-quieto { 0%, 95% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Tira / franja de chips: sin scroll horizontal; lo que no entra se resume en «+N más». */
+.stk-tira { display: flex; align-items: center; gap: 12px; min-width: 0; transition: opacity 300ms ease; }
+/* Desconectado: cada chip ya baja a 55 % (cara «desconectado»); la tira no vuelve a atenuar. */
+.stk-valor--pares { align-items: flex-end; }
+.stk-fila { display: flex; flex-wrap: wrap; gap: 12px; min-width: 0; flex: 1; transition: opacity 300ms ease; }
+.stk-aviso { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; color: #fbbf24; font-weight: 800; font-size: 16px; }
+.stk-tira--tv .stk-aviso { font-size: 20px; }
+.stk-hora { flex-shrink: 0; color: #9ca3af; font-size: 13px; }
+.stk-mas-n {
+  flex-shrink: 0; display: inline-flex; align-items: center; border-radius: 12px; padding: 0 14px;
+  border: 2px solid #3a3a52; background: #1c1c2b; color: #fff; font-weight: 800; font-size: 16px; cursor: pointer;
+  transition: transform 160ms var(--stk-ease, ease-out);
+}
+.stk-mas-n:active, .stk-btn:active { transform: scale(0.97); }
+.stk-btn { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+.stk-solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.stk-btn:focus-visible, .stk-mas-n:focus-visible { outline: 3px solid #d4af37; outline-offset: 2px; }

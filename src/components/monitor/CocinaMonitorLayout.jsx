@@ -16,6 +16,7 @@ import MonitorConfigPanel from './MonitorConfigPanel';
 import SearchBar from '../additionals/SearchBar';
 import AlertaInventarioFranja from './AlertaInventarioFranja';
 import StockInventarioFranja from '../inventario/StockInventarioFranja';
+import { clavesFranjaMonitor, useStockMio } from '../inventario/useStockMio';
 import useCocinaMonitorTimer from '../../hooks/useCocinaMonitorTimer';
 import { calcularSegundos, nivelAlerta } from '../../hooks/useCocinaMonitorTimer';
 import { asignarNumeroGlobal, colorLineaDesdeId, obtenerCantidadLinea } from '../../utils/numeracionTimersMonitor';
@@ -995,9 +996,10 @@ const CocinaMonitorLayout = ({
     : null;
 
   const mostrarContadorGuarniciones = configVisual.ocultarBuscadorPlatos === true;
-  const stockFranjaOn = configVisual.stockInventarioActivo === true
-    && Array.isArray(configVisual.stockInventarioClaves)
-    && configVisual.stockInventarioClaves.length > 0;
+  // F4: la elección sigue en el perfil; el admin habilita y fija el máximo (stock-mio?superficie=monitor).
+  const stockMio = useStockMio({ superficie: 'monitor', getToken, conCatalogo: showConfigPanel && !modoFijo });
+  const clavesFranja = clavesFranjaMonitor(configVisual, stockMio);
+  const stockFranjaOn = clavesFranja.length > 0;
 
   const itemsGuarnicionRaw = useMemo(
     () => {
@@ -1786,6 +1788,7 @@ const CocinaMonitorLayout = ({
               onRecargarPerfiles={cargarPerfiles}
               getToken={getToken}
               opcionesContadorLive={opcionesContadorLive}
+              stockMio={stockMio}
             />
           </motion.div>
         )}
@@ -1825,20 +1828,11 @@ const CocinaMonitorLayout = ({
             }}
           />
           {configVisual.ocultarBuscadorPlatos === true ? (
-            stockFranjaOn ? (
-              <StockInventarioFranja
-                claves={configVisual.stockInventarioClaves}
-                getToken={getToken}
-                colorTexto={colorTextoPrincipal}
-                colorAcento={colorAcento}
-              />
-            ) : (
             <ContadorGuarnicionesBar
               filas={filasContadorGuarniciones}
               configVisual={configVisual}
               colorTextoSecundario={colorTextoSecundario}
             />
-            )
           ) : onSearchChange ? (
             <SearchBar
               variant="monitor"
@@ -1859,17 +1853,9 @@ const CocinaMonitorLayout = ({
               }}
             />
           ) : null}
-          {configVisual.ocultarBuscadorPlatos !== true && stockFranjaOn ? (
-            <StockInventarioFranja
-              claves={configVisual.stockInventarioClaves}
-              getToken={getToken}
-              colorTexto={colorTextoPrincipal}
-              colorAcento={colorAcento}
-            />
-          ) : null}
         </div>
       )}
-      {modoFijo && (stockFranjaOn || configVisual.ocultarBuscadorPlatos === true) && (
+      {modoFijo && configVisual.ocultarBuscadorPlatos === true && (
         <div
           style={{
             padding: '8px 24px',
@@ -1880,20 +1866,32 @@ const CocinaMonitorLayout = ({
             minHeight: '48px',
           }}
         >
-          {stockFranjaOn ? (
-            <StockInventarioFranja
-              claves={configVisual.stockInventarioClaves}
-              getToken={getToken}
-              colorTexto={colorTextoPrincipal}
-              colorAcento={colorAcento}
-            />
-          ) : (
-            <ContadorGuarnicionesBar
-              filas={filasContadorGuarniciones}
-              configVisual={configVisual}
-              colorTextoSecundario={colorTextoSecundario}
-            />
-          )}
+          <ContadorGuarnicionesBar
+            filas={filasContadorGuarniciones}
+            configVisual={configVisual}
+            colorTextoSecundario={colorTextoSecundario}
+          />
+        </div>
+      )}
+      {/* Stock elegido: fila propia, mismo lugar en modo normal y fijo, tamaño TV, hasta 2 filas y «+N más». */}
+      {stockFranjaOn && (
+        <div
+          style={{
+            padding: '12px 24px',
+            borderBottom: `1px solid ${colorAcento}11`,
+            display: 'flex',
+            alignItems: 'center',
+            flexShrink: 0,
+          }}
+        >
+          <StockInventarioFranja
+            claves={clavesFranja}
+            getToken={getToken}
+            colorTexto={colorTextoPrincipal}
+            colorAcento={colorAcento}
+            tamano="tv"
+            filas={2}
+          />
         </div>
       )}
 

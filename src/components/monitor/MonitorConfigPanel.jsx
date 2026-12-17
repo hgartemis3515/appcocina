@@ -430,6 +430,7 @@ const MonitorConfigPanel = ({
   onRecargarPerfiles = null,
   getToken = null,
   opcionesContadorLive = [],
+  stockMio = null,
 }) => {
   // Snapshot visible: Guardar perfil / Guardar como / Sobrescribir / auto-save
   // persisten lo que el panel muestra, no un subconjunto de localDesign.
@@ -522,17 +523,21 @@ const MonitorConfigPanel = ({
   return (
     <div style={{ padding: '16px 24px 20px' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '24px 32px' }}>
-        <div style={{ width: '100%', flex: '1 1 100%' }}>
-          <StockInventarioSelector
-            configVisual={configVisual}
-            guardar={guardar}
-            getToken={getToken}
-            colorFondo={colorFondo}
-            colorTexto={colorTextoPrincipal}
-            colorSec={colorTextoSecundario}
-            colorAcento={colorAcento}
-          />
-        </div>
+        {!stockMio || stockMio.habilitado ? (
+          <div style={{ width: '100%', flex: '1 1 100%' }}>
+            <StockInventarioSelector
+              configVisual={configVisual}
+              guardar={guardar}
+              getToken={getToken}
+              colorFondo={colorFondo}
+              colorTexto={colorTextoPrincipal}
+              colorSec={colorTextoSecundario}
+              colorAcento={colorAcento}
+              max={stockMio ? stockMio.max : 40}
+              catalogo={stockMio ? stockMio.catalogo : null}
+            />
+          </div>
+        ) : null}
         {/* Diseño de lista */}
         <Section title="Diseño de lista" colorAcento={colorAcento}>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'flex-end' }}>

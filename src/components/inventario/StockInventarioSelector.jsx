@@ -1,10 +1,24 @@
 import React, { useMemo, useState } from 'react';
 import { useStockOperativo } from './useStockOperativo';
+import { estadoBase } from './estadoStock';
+import { FormaStock } from './StockChip';
+import './stockChip.css';
 
 function norm(s) {
-  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 
+function textoFila(it) {
+  const e = estadoBase(it);
+  if (e === 'sinDato') return 'SIN DATO hoy';
+  if (e === 'agotado') return 'AGOTADO';
+  return `${it.texto || ''} ${it.unidad || ''}${e === 'bajo' ? ' · BAJO' : ''}`.trim();
+}
+
+/**
+ * «Elige tus productos». Lo usan el monitor (perfil de la cocinera) y el KDS («mi stock»).
+ * `max` corta la selección con aviso; `catalogo` (lista del admin) acota lo elegible; `stock` comparte la instancia del modal.
+ */
 export default function StockInventarioSelector({
   configVisual,
   guardar,
@@ -13,31 +27,55 @@ export default function StockInventarioSelector({
   colorTexto,
   colorSec,
   colorAcento,
+  stock: stockCompartido,
+  max = 40,
+  catalogo = null,
+  conInterruptor = true,
+  error = '',
 }) {
   const [busqueda, setBusqueda] = useState('');
   const [familia, setFamilia] = useState('todas');
-  const stock = useStockOperativo({ activo: true, claves: null, getToken });
+  const propio = useStockOperativo({ activo: !stockCompartido, claves: null, getToken });
+  const stock = stockCompartido || propio;
+  const texto = colorTexto || '#fff';
+  const sec = colorSec || '#9ca3af';
+  const acento = colorAcento || '#d4af37';
   const activo = configVisual.stockInventarioActivo === true;
   const elegidas = Array.isArray(configVisual.stockInventarioClaves) ? configVisual.stockInventarioClaves : [];
+  const lleno = elegidas.length >= max;
+
+  // Catálogo del admin (vacío o ausente = todo). Lo del catálogo que hoy no trae stock se ve como «sin dato» y se puede elegir.
+  const todos = useMemo(() => {
+    const items = stock.items || [];
+    if (!Array.isArray(catalogo) || !catalogo.length) return items;
+    const porClave = {};
+    items.forEach((it) => { porClave[it.clave] = it; });
+    return catalogo.map((c) => porClave[c.clave] || { ...c, disponible: false, texto: '' });
+  }, [stock.items, catalogo]);
   const porClave = useMemo(() => {
     const map = {};
-    (stock.items || []).forEach((it) => { map[it.clave] = it; });
+    todos.forEach((it) => { map[it.clave] = it; });
     return map;
-  }, [stock.items]);
+  }, [todos]);
+  const familias = useMemo(() => {
+    const vistas = new Set(todos.map((it) => it.familiaId));
+    return (stock.familias || []).filter((f) => vistas.has(f.id));
+  }, [todos, stock.familias]);
   const lista = useMemo(() => {
     const q = norm(busqueda);
-    return (stock.items || []).filter((it) => {
-      if (it.disponible === false) return false;
+    return todos.filter((it) => {
       if (familia !== 'todas' && it.familiaId !== familia) return false;
       if (!q) return true;
       return norm(it.nombre).includes(q) || norm(it.familia).includes(q);
     });
-  }, [stock.items, busqueda, familia]);
+  }, [todos, busqueda, familia]);
 
   const alternar = (clave) => {
-    const tiene = elegidas.includes(clave);
-    const next = tiene ? elegidas.filter((c) => c !== clave) : elegidas.concat(clave).slice(0, 40);
-    guardar({ stockInventarioClaves: next });
+    if (elegidas.includes(clave)) {
+      guardar({ stockInventarioClaves: elegidas.filter((c) => c !== clave) });
+    } else if (!lleno) {
+      guardar({ stockInventarioClaves: elegidas.concat(clave) });
+    }
   };
 
   const mover = (clave, dir) => {
@@ -45,74 +83,123 @@ export default function StockInventarioSelector({
     const j = i + dir;
     if (i < 0 || j < 0 || j >= elegidas.length) return;
     const next = elegidas.slice();
-    const tmp = next[i];
     next[i] = next[j];
-    next[j] = tmp;
+    next[j] = clave;
     guardar({ stockInventarioClaves: next });
   };
 
   const inp = {
     background: colorFondo || '#0a0a0f',
-    color: colorTexto || '#fff',
-    border: `1px solid ${colorAcento || '#d4af37'}55`,
-    borderRadius: 8,
-    padding: '6px 8px',
-    fontSize: 13,
+    color: texto,
+    border: `1px solid ${acento}55`,
+    borderRadius: 10,
+    padding: '0 12px',
+    minHeight: 44,
+    fontSize: 16,
   };
+  const boton = { minWidth: 44, minHeight: 44, borderRadius: 10, border: `1px solid ${acento}44`, background: 'transparent', color: texto, fontSize: 16, fontWeight: 700, cursor: 'pointer' };
+  const chipFam = (on) => ({ ...boton, padding: '0 14px', flexShrink: 0, background: on ? acento : 'transparent', color: on ? '#1a1200' : texto, border: on ? `2px solid ${acento}` : boton.border });
 
   return (
-    <div style={{ width: '100%' }}>
-      <div style={{ fontSize: 11, fontWeight: 700, color: colorAcento, letterSpacing: '0.08em', marginBottom: 8 }}>
-        STOCK INVENTARIO
+    <div style={{ width: '100%', color: texto }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10, flexWrap: 'wrap' }}>
+        <strong style={{ fontSize: 18, flex: 1 }}>Mi stock en pantalla</strong>
+        {conInterruptor ? (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={activo}
+            className="stk-btn"
+            onClick={() => guardar({ stockInventarioActivo: !activo })}
+            style={{ ...boton, display: 'inline-flex', alignItems: 'center', gap: 10, padding: '0 14px', borderColor: activo ? acento : `${acento}44` }}
+          >
+            <span aria-hidden="true" style={{ width: 40, height: 24, borderRadius: 999, background: activo ? acento : '#3a3a52', position: 'relative', flexShrink: 0 }}>
+              <span style={{ position: 'absolute', top: 3, left: 3, width: 18, height: 18, borderRadius: 999, background: '#fff', transform: activo ? 'translateX(16px)' : 'none', transition: 'transform 200ms cubic-bezier(0.23, 1, 0.32, 1)' }} />
+            </span>
+            Mostrar mi stock en la pantalla
+          </button>
+        ) : null}
       </div>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 8, color: colorTexto, fontSize: 13, marginBottom: 8 }}>
-        <input
-          type="checkbox"
-          checked={activo}
-          onChange={(e) => guardar({ stockInventarioActivo: e.target.checked })}
-        />
-        Mostrar la franja con la selección
-      </label>
-      <p style={{ margin: '0 0 8px', color: colorSec, fontSize: 12 }}>
-        La franja sigue oculta hasta activarla con al menos un producto. La búsqueda de platos no cambia.
-      </p>
-      {elegidas.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-          {elegidas.map((clave, idx) => {
-            const it = porClave[clave];
-            return (
-              <span key={clave} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: `1px solid ${colorAcento}55`, borderRadius: 999, padding: '2px 8px', color: colorTexto, fontSize: 12 }}>
-                <button type="button" onClick={() => mover(clave, -1)} disabled={idx === 0} style={{ background: 'transparent', color: colorTexto, border: 0, cursor: 'pointer' }}>↑</button>
-                <button type="button" onClick={() => mover(clave, 1)} disabled={idx === elegidas.length - 1} style={{ background: 'transparent', color: colorTexto, border: 0, cursor: 'pointer' }}>↓</button>
-                {it ? it.nombre : clave}
-                <button type="button" onClick={() => alternar(clave)} style={{ background: 'transparent', color: '#fda4af', border: 0, cursor: 'pointer' }}>✕</button>
-              </span>
-            );
-          })}
-          <button type="button" onClick={() => guardar({ stockInventarioClaves: [], stockInventarioActivo: false })} style={{ ...inp, cursor: 'pointer' }}>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '0 0 8px' }}>
+        <p style={{ margin: 0, fontSize: 16, fontWeight: 700, flex: 1 }}>Elegidos ({elegidas.length} de {max})</p>
+        {elegidas.length ? (
+          <button
+            type="button"
+            className="stk-btn"
+            onClick={() => guardar(conInterruptor ? { stockInventarioClaves: [], stockInventarioActivo: false } : { stockInventarioClaves: [] })}
+            style={{ ...boton, padding: '0 12px' }}
+          >
             Limpiar
           </button>
-        </div>
-      )}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-        <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar producto" style={{ ...inp, flex: '1 1 160px' }} />
-        <select value={familia} onChange={(e) => setFamilia(e.target.value)} style={inp}>
-          <option value="todas">Todas las familias</option>
-          {(stock.familias || []).map((f) => <option key={f.id} value={f.id}>{f.nombre}</option>)}
-        </select>
+        ) : null}
       </div>
-      {!stock.conectado && (
-        <p style={{ color: '#fbbf24', fontSize: 12, margin: '0 0 6px' }}>Sin conexión</p>
+      {lleno ? (
+        <p role="status" style={{ margin: '0 0 8px', fontSize: 15, color: '#facc15' }}>
+          Llegaste al máximo de {max}. Quita uno para agregar otro.
+        </p>
+      ) : null}
+      {error ? <p role="alert" style={{ margin: '0 0 8px', fontSize: 15, color: '#fda4af' }}>{error}</p> : null}
+      {!elegidas.length ? (
+        <p style={{ margin: '0 0 10px', color: sec, fontSize: 15 }}>
+          Aún no eliges productos. Marca los que quieres ver mientras cocinas.
+        </p>
+      ) : (
+        <ol style={{ listStyle: 'none', margin: '0 0 12px', padding: 0, border: '1px solid #26263a', borderRadius: 10 }}>
+          {elegidas.map((clave, idx) => {
+            const it = porClave[clave] || { clave, nombre: clave, disponible: false };
+            const e = estadoBase(it);
+            return (
+              <li key={clave} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 48, padding: '2px 8px', borderBottom: '1px solid #26263a', fontSize: 16, opacity: idx >= max ? 0.5 : 1 }}>
+                <span style={{ width: 24, color: sec, fontVariantNumeric: 'tabular-nums' }}>{idx + 1}</span>
+                <span className={`stk-tono--${e}`} style={{ display: 'inline-flex' }}><FormaStock estado={e} /></span>
+                <span style={{ flex: 1, minWidth: 0, fontWeight: 700 }}>{it.nombre}</span>
+                <span style={{ color: sec, fontVariantNumeric: 'tabular-nums' }}>{textoFila(it)}</span>
+                <button type="button" className="stk-btn" aria-label={`Subir ${it.nombre}`} onClick={() => mover(clave, -1)} disabled={idx === 0} style={{ ...boton, opacity: idx === 0 ? 0.35 : 1 }}>↑</button>
+                <button type="button" className="stk-btn" aria-label={`Bajar ${it.nombre}`} onClick={() => mover(clave, 1)} disabled={idx === elegidas.length - 1} style={{ ...boton, opacity: idx === elegidas.length - 1 ? 0.35 : 1 }}>↓</button>
+                <button type="button" className="stk-btn" onClick={() => alternar(clave)} style={{ ...boton, padding: '0 12px', color: '#fda4af' }}>Quitar</button>
+              </li>
+            );
+          })}
+        </ol>
       )}
-      <div style={{ maxHeight: 220, overflow: 'auto', border: '1px solid #26263a', borderRadius: 8 }}>
+
+      <input
+        type="search"
+        value={busqueda}
+        onChange={(e) => setBusqueda(e.target.value)}
+        placeholder="Buscar producto"
+        aria-label="Buscar producto"
+        style={{ ...inp, width: '100%', boxSizing: 'border-box', marginBottom: 8 }}
+      />
+      <div style={{ display: 'flex', gap: 8, overflowX: 'auto', marginBottom: 8 }}>
+        <button type="button" className="stk-btn" onClick={() => setFamilia('todas')} style={chipFam(familia === 'todas')}>Todas</button>
+        {familias.map((f) => (
+          <button key={f.id} type="button" className="stk-btn" onClick={() => setFamilia(f.id)} style={chipFam(familia === f.id)}>{f.nombre}</button>
+        ))}
+      </div>
+      {!stock.conectado ? (
+        <p style={{ color: '#fbbf24', fontSize: 15, margin: '0 0 6px' }}>Sin conexión, no se puede cargar la lista nueva.</p>
+      ) : null}
+      <div style={{ maxHeight: 300, overflow: 'auto', border: '1px solid #26263a', borderRadius: 10, opacity: stock.conectado ? 1 : 0.55 }}>
+        {stock.listo && !lista.length ? (
+          <p style={{ color: sec, fontSize: 15, padding: 12, margin: 0 }}>
+            {busqueda ? `No hay productos con "${busqueda}". Revisa la familia elegida.` : 'No hay productos para elegir.'}
+          </p>
+        ) : null}
         {lista.map((it) => {
           const marcado = elegidas.includes(it.clave);
+          const apagado = !marcado && lleno;
+          const e = estadoBase(it);
           return (
-            <label key={it.clave} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '6px 8px', color: colorTexto, fontSize: 13, borderBottom: '1px solid #26263a' }}>
-              <input type="checkbox" checked={marcado} onChange={() => alternar(it.clave)} />
-              <span style={{ flex: 1 }}>{it.nombre}</span>
-              <span style={{ color: colorSec, fontSize: 12 }}>{it.familia}</span>
-              <span style={{ fontVariantNumeric: 'tabular-nums' }}>{it.texto} {it.unidad}</span>
+            <label key={it.clave} style={{ display: 'flex', gap: 12, alignItems: 'center', minHeight: 48, padding: '0 12px', fontSize: 16, borderBottom: '1px solid #26263a', cursor: apagado ? 'not-allowed' : 'pointer', opacity: apagado ? 0.45 : 1 }}>
+              <input type="checkbox" checked={marcado} disabled={apagado} onChange={() => alternar(it.clave)} style={{ width: 24, height: 24, accentColor: acento, flexShrink: 0 }} />
+              <span style={{ flex: 1, minWidth: 0, fontWeight: 700 }}>{it.nombre}</span>
+              <span style={{ color: sec, fontSize: 14 }}>{it.familia}</span>
+              <span className={`stk-tono--${e}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontVariantNumeric: 'tabular-nums' }}>
+                <FormaStock estado={e} />
+                <span className="stk-num" style={{ fontSize: 16 }}>{textoFila(it)}</span>
+              </span>
             </label>
           );
         })}
