@@ -5,11 +5,9 @@ const CLAVE_RE = /^[a-z0-9]+(?:-[a-z0-9]+){0,12}$/;
 export const EVENTO_VISTA_STOCK = 'kds-stock-vista';
 export const MAX_NUBE = 24;
 export const GROSORES_NUBE = [1, 2, 3, 4, 6];
-export const TAMS_NUBE = [
-  { id: 0, nombre: 'Chica' },
-  { id: 1, nombre: 'Media' },
-  { id: 2, nombre: 'Grande' },
-];
+export const TAM_NUBE_MIN = 12;
+export const TAM_NUBE_MAX = 40;
+export const TAMS_NUBE = Array.from({ length: TAM_NUBE_MAX - TAM_NUBE_MIN + 1 }, (_, i) => TAM_NUBE_MIN + i);
 
 export const TAMS_LETRA = [16, 18, 22, 26, 32];
 export const TAMS_NUMERO = [20, 28, 36, 48];
@@ -45,15 +43,9 @@ export const BORDES_NUBE = [
 
 export const LETRAS_NUBE = BORDES_NUBE;
 
-const MEDIDAS_NUBE = [
-  { max: 148, padX: 8, padY: 3, titulo: 11, nombre: 10, numero: 11, alto: 64, boton: 18 },
-  { max: 176, padX: 10, padY: 4, titulo: 12, nombre: 11, numero: 12, alto: 96, boton: 22 },
-  { max: 240, padX: 14, padY: 6, titulo: 15, nombre: 13, numero: 15, alto: 150, boton: 26 },
-];
-
 export function nubeEstiloVacio() {
   return {
-    tam: 1,
+    tam: 18,
     grosor: 2,
     colorFondo: '#facc15',
     colorBorde: '#1a1200',
@@ -61,15 +53,33 @@ export function nubeEstiloVacio() {
   };
 }
 
+export function tamNubeNumero(valor) {
+  const n = Number(valor);
+  if (n === 0) return 14;
+  if (n === 1) return 18;
+  if (n === 2) return 26;
+  if (!Number.isFinite(n)) return 18;
+  return Math.min(TAM_NUBE_MAX, Math.max(TAM_NUBE_MIN, Math.round(n)));
+}
+
 export function medidasNube(tam) {
-  return MEDIDAS_NUBE[tam === 0 || tam === 2 ? tam : 1];
+  const n = tamNubeNumero(tam);
+  return {
+    max: Math.round(n * 13),
+    padX: Math.max(12, Math.round(n * 0.7)),
+    padY: Math.max(10, Math.round(n * 0.5)),
+    titulo: n,
+    nombre: Math.max(12, n - 1),
+    numero: n,
+    boton: Math.max(28, Math.round(n * 1.35)),
+    radio: Math.min(28, Math.max(16, Math.round(n * 0.85))),
+  };
 }
 
 function sanearNubeEstilo(raw) {
   const base = nubeEstiloVacio();
   const src = raw && typeof raw === 'object' ? raw : {};
-  const tam = Number(src.tam);
-  base.tam = tam === 0 || tam === 2 ? tam : 1;
+  base.tam = tamNubeNumero(src.tam == null ? base.tam : src.tam);
   const grosor = Number(src.grosor);
   base.grosor = GROSORES_NUBE.includes(grosor) ? grosor : 2;
   base.colorFondo = colorHex(src.colorFondo) || base.colorFondo;

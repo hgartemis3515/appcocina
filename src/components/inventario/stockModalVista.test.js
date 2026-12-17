@@ -30,15 +30,17 @@ describe('nube de stock', () => {
 
   test('el estilo de la nube guarda tamaño, grosor y colores válidos', () => {
     const vista = sanearVista({
-      nubeEstilo: { tam: 0, grosor: 6, colorFondo: '#14352C', colorBorde: 'no', colorLetra: '#F4F1EA' },
+      nubeEstilo: { tam: 22, grosor: 6, colorFondo: '#14352C', colorBorde: 'no', colorLetra: '#F4F1EA' },
     });
     expect(vista.nubeEstilo).toEqual({
-      tam: 0,
+      tam: 22,
       grosor: 6,
       colorFondo: '#14352c',
       colorBorde: '#1a1200',
       colorLetra: '#f4f1ea',
     });
+    expect(sanearVista({ nubeEstilo: { tam: 1 } }).nubeEstilo.tam).toBe(18);
+    expect(sanearVista({ nubeEstilo: { tam: 99 } }).nubeEstilo.tam).toBe(40);
     expect(vistaTieneCambios({ nubeEstilo: { grosor: 4 } })).toBe(true);
   });
 });

@@ -46,13 +46,15 @@ function estiloPastilla(arrastrando, estilo, medida) {
     gap: 2,
     width: 'max-content',
     maxWidth: medida.max,
+    minWidth: Math.round(medida.max * 0.72),
     minHeight: 32,
-    padding: `${medida.padY}px ${medida.padX}px`,
-    borderRadius: 999,
+    padding: `${medida.padY}px ${medida.padX}px ${medida.padY + 4}px`,
+    borderRadius: medida.radio,
     background: estilo.colorFondo,
     color: estilo.colorLetra,
     border: `${estilo.grosor}px solid ${estilo.colorBorde}`,
     boxShadow: arrastrando ? '0 8px 14px rgba(0,0,0,0.32)' : '0 3px 8px rgba(0,0,0,0.22)',
+    overflow: 'visible',
     touchAction: 'none',
     cursor: 'grab',
   };
@@ -216,10 +218,7 @@ export default function NubeStockCocina() {
         <div style={{ fontSize: 10, fontWeight: 800, color: '#7c2d12' }}>Sin conexión</div>
       ) : null}
       {items.length ? (
-        <div
-          onPointerDown={(event) => event.stopPropagation()}
-          style={{ overflow: 'auto', maxHeight: medida.alto, touchAction: 'pan-y', marginTop: 2 }}
-        >
+        <div style={{ marginTop: 2 }}>
           {items.map((it) => {
             const texto = String(it.texto || '');
             const bajo = esBajo(it) || texto === '0' || texto.indexOf('No hay stock') === 0;

@@ -472,14 +472,12 @@ export default function StockInventarioModal({ onClose, getToken }) {
               {!(vista.nube || []).length ? (
                 <p style={{ margin: 0, fontSize: 14, color: '#8d8aa0' }}>Ninguno. Hasta {MAX_NUBE} productos.</p>
               ) : null}
-              <div>
-                <div style={{ fontSize: 13, fontWeight: 800, color: '#c8c4b8', marginBottom: 6 }}>Tamaño</div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {TAMS_NUBE.map((op) => (
-                    <button key={op.id} type="button" onClick={() => ponerNube({ tam: op.id })} style={chip(estiloNube.tam === op.id)}>{op.nombre}</button>
-                  ))}
-                </div>
-              </div>
+              <Paso
+                etiqueta="Tamaño"
+                valor={estiloNube.tam}
+                onMenos={() => ponerNube({ tam: pasoTam(TAMS_NUBE, estiloNube.tam, -1) })}
+                onMas={() => ponerNube({ tam: pasoTam(TAMS_NUBE, estiloNube.tam, 1) })}
+              />
               <Paso
                 etiqueta="Grosor"
                 valor={estiloNube.grosor}
