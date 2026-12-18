@@ -15,7 +15,7 @@ import MonitorEmptyState from './MonitorEmptyState';
 import MonitorConfigPanel from './MonitorConfigPanel';
 import SearchBar from '../additionals/SearchBar';
 import AlertaInventarioFranja from './AlertaInventarioFranja';
-import StockInventarioFranja from '../inventario/StockInventarioFranja';
+import StockInventarioFranja, { estiloStockPantalla } from '../inventario/StockInventarioFranja';
 import { clavesFranjaMonitor, useStockMio } from '../inventario/useStockMio';
 import useCocinaMonitorTimer from '../../hooks/useCocinaMonitorTimer';
 import { calcularSegundos, nivelAlerta } from '../../hooks/useCocinaMonitorTimer';
@@ -119,6 +119,12 @@ const DEFAULT_CONFIG = {
   contadorGuarnicionesClaves: ['arroz', 'papa frita', 'ensalada'],
   stockInventarioActivo: false,
   stockInventarioClaves: [],
+  stockPosicion: 'arriba',
+  ocultarTituloVista: false,
+  ocultarIconoPantallaCompleta: false,
+  ocultarPendientes: false,
+  ocultarHora: false,
+  horaJuntoStock: false,
   mostrarTitulosListasSplit: false,
   tituloListaPlatos: 'PLATOS',
   tituloListaGuarniciones: 'Lista de Guarniciones',
@@ -263,6 +269,37 @@ const esValorPerfil = (v) => {
   return Array.isArray(v) && v.every((x) => typeof x === 'string' || x === null);
 };
 
+const CLAVE_STOCK_RE = /^[a-z0-9]+(?:-[a-z0-9]+){0,12}$/;
+
+const sanitizarStockCuadrosPerfil = (raw) => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out = {};
+  Object.keys(raw).slice(0, 40).forEach((key) => {
+    const clave = String(key || '').trim().toLowerCase();
+    const src = raw[key];
+    if (!CLAVE_STOCK_RE.test(clave) || !src || typeof src !== 'object' || Array.isArray(src)) return;
+    const cuadro = {};
+    const num = (k, min, max) => {
+      if (src[k] == null || src[k] === '') return;
+      const n = Number(src[k]);
+      if (!Number.isFinite(n)) return;
+      cuadro[k] = Math.min(max, Math.max(min, Math.round(n)));
+    };
+    num('tam', 14, 48);
+    num('letra', 12, 40);
+    num('numero', 14, 56);
+    num('grosor', 1, 8);
+    num('alertaMin', 0, 99);
+    num('agotadoTam', 10, 48);
+    ['colorLetra', 'colorFondo', 'colorBorde', 'agotadoColor'].forEach((k) => {
+      if (typeof src[k] === 'string' && /^#[0-9a-fA-F]{6}$/.test(src[k])) cuadro[k] = src[k].toLowerCase();
+    });
+    if (typeof src.alerta === 'boolean') cuadro.alerta = src.alerta;
+    if (Object.keys(cuadro).length) out[clave] = cuadro;
+  });
+  return Object.keys(out).length ? out : null;
+};
+
 const snapshotConfigPerfil = (configVisual) => {
   const out = {};
   if (!configVisual || typeof configVisual !== 'object') return out;
@@ -274,6 +311,11 @@ const snapshotConfigPerfil = (configVisual) => {
     if (esValorPerfil(v)) out[k] = v;
   }
   for (const k of Object.keys(configVisual)) {
+    if (k === 'stockCuadros') {
+      const cuadros = sanitizarStockCuadrosPerfil(configVisual[k]);
+      if (cuadros) out[k] = cuadros;
+      continue;
+    }
     if (EXCLUDE_PERFIL_KEYS.has(k) || k in out) continue;
     const v = configVisual[k];
     if (esValorPerfil(v)) out[k] = v;
@@ -395,6 +437,7 @@ const CocinaMonitorLayout = ({
   const [perfilMensaje, setPerfilMensaje] = useState(null);
   const [perfilAutoAplicado, setPerfilAutoAplicado] = useState(false);
   const lastVisualTsRef = useRef(null);
+  const overridePantallaRef = useRef(false);
   // Auto-save debounced del localDesign al perfil auto del cocinero (MongoDB).
   // skip: evita guardar justo después de cargar un perfil (load → setLocalDesign).
   const autoSaveSkipRef = useRef(true); // true al montar para no guardar el estado inicial
@@ -802,21 +845,25 @@ const CocinaMonitorLayout = ({
         });
         const data = res.data?.data;
         const ts = data?.updatedAt || null;
-        if (silencioso && ts && lastVisualTsRef.current && String(ts) === String(lastVisualTsRef.current)) {
-          return;
-        }
-        lastVisualTsRef.current = ts;
         if (data?.tieneOverride && data.config && Object.keys(data.config).length > 0) {
-          aplicarConfigPerfil(data.config);
+          overridePantallaRef.current = true;
+          if (!(silencioso && ts && lastVisualTsRef.current && String(ts) === String(lastVisualTsRef.current))) {
+            lastVisualTsRef.current = ts;
+            aplicarConfigPerfil(data.config);
+          }
           setPerfilAutoAplicado(true);
           return;
         }
+        overridePantallaRef.current = false;
       } catch (err) {
         if (!silencioso) {
           console.warn('[CocinaMonitorLayout] config-visual:', err.message);
         }
+        // Si el servidor no responde (entra un plato), se queda el diseño de esta pantalla.
+        return;
       }
     }
+    if (overridePantallaRef.current) return;
     await cargarPerfilDesdeUrl();
     setPerfilAutoAplicado(true);
   }, [modoFijo, getToken, aplicarConfigPerfil, cargarPerfilDesdeUrl]);
@@ -1494,6 +1541,59 @@ const CocinaMonitorLayout = ({
   const autoAcomodamientoOn = configVisual.autoAcomodamiento === true;
   const aprovecharEspacioOn = configVisual.aprovecharEspacio === true;
   const zoomLista = autoAgrandamientoOn ? autoScale : undefined;
+  const stockAbajo = configVisual.stockPosicion === 'abajo';
+  const ocultarTitulo = configVisual.ocultarTituloVista === true;
+  const ocultarFullscreen = configVisual.ocultarIconoPantallaCompleta === true;
+  const ocultarPendientesOn = configVisual.ocultarPendientes === true;
+  const ocultarHora = configVisual.ocultarHora === true;
+  const horaEnStock = !ocultarHora && configVisual.horaJuntoStock === true;
+  const hayCocinerasHeader = configVisual.quitarNombreCocineroTarjeta === true && cocinerosActivos.length > 0;
+  const mostrarHeader = !ocultarTitulo
+    || hayCocinerasHeader
+    || !ocultarFullscreen
+    || (!modoFijo && !!onVolver)
+    || !ocultarPendientesOn
+    || urgentes > 0
+    || (!ocultarHora && !horaEnStock)
+    || !modoFijo;
+  const cajaHora = (
+    <div style={{ textAlign: 'center', flexShrink: 0 }}>
+      <div style={{ fontSize: '13px', color: colorTextoSecundario }}>Hora</div>
+      <div style={{ fontSize: '26px', fontWeight: 700, color: colorTextoPrincipal, fontVariantNumeric: 'tabular-nums' }}>
+        {reloj}
+      </div>
+    </div>
+  );
+  const franjaStock = (stockFranjaOn || horaEnStock) ? (
+    <div
+      style={{
+        padding: '12px 24px',
+        borderTop: stockAbajo ? `1px solid ${colorAcento}11` : undefined,
+        borderBottom: stockAbajo ? undefined : `1px solid ${colorAcento}11`,
+        display: 'flex',
+        alignItems: 'center',
+        gap: '16px',
+        flexShrink: 0,
+      }}
+    >
+      {stockFranjaOn ? (
+        <div style={{ flex: '1 1 auto', minWidth: 0 }}>
+          <StockInventarioFranja
+            claves={clavesFranja}
+            getToken={getToken}
+            colorTexto={colorTextoPrincipal}
+            colorAcento={colorAcento}
+            tamano="tv"
+            filas={2}
+            estilo={estiloStockPantalla(configVisual)}
+            configVisual={configVisual}
+          />
+        </div>
+      ) : <span style={{ flex: '1 1 auto' }} />}
+      {horaEnStock ? cajaHora : null}
+    </div>
+  ) : null;
+
   const estiloScrollPanel = {
     flex: 1,
     minHeight: 0,
@@ -1519,6 +1619,7 @@ const CocinaMonitorLayout = ({
       }}
     >
       {/* Header */}
+      {mostrarHeader && (
       <header
         style={{
           padding: modoFijo ? '14px 24px' : '10px 24px',
@@ -1530,7 +1631,8 @@ const CocinaMonitorLayout = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '30px' }}>{iconoEmoji}</span>
+          {!ocultarTitulo && <span style={{ fontSize: '30px' }}>{iconoEmoji}</span>}
+          {!ocultarTitulo && (
           <h1
             style={{
               fontSize: modoFijo ? '28px' : '24px',
@@ -1541,6 +1643,7 @@ const CocinaMonitorLayout = ({
           >
             {nombreVista.toUpperCase()}
           </h1>
+          )}
           {/* Nombres de cocineras a la derecha del título cuando se quitan de las tarjetas */}
           {configVisual.quitarNombreCocineroTarjeta === true && cocinerosActivos.length > 0 && (
             <>
@@ -1608,7 +1711,8 @@ const CocinaMonitorLayout = ({
           )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '20px', marginLeft: 'auto' }}>
+          {!ocultarFullscreen && (
           <button
             type="button"
             onClick={toggleFullscreen}
@@ -1632,6 +1736,7 @@ const CocinaMonitorLayout = ({
           >
             {isFullscreen ? <FaCompress /> : <FaExpand />}
           </button>
+          )}
           {!modoFijo && onVolver && (
             <button
               onClick={onVolver}
@@ -1654,6 +1759,7 @@ const CocinaMonitorLayout = ({
               ◀ Menú
             </button>
           )}
+          {!ocultarPendientesOn && (
           <div style={{ textAlign: 'center' }}>
             <div style={{ fontSize: '13px', color: colorTextoSecundario, textTransform: 'uppercase' }}>
               Pendientes
@@ -1662,6 +1768,7 @@ const CocinaMonitorLayout = ({
               {totalPendientes}
             </div>
           </div>
+          )}
           {urgentes > 0 && (
             <div style={{ textAlign: 'center' }}>
               <div style={{ fontSize: '13px', color: colorAlertaRoja, textTransform: 'uppercase' }}>
@@ -1672,12 +1779,7 @@ const CocinaMonitorLayout = ({
               </div>
             </div>
           )}
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: '13px', color: colorTextoSecundario }}>Hora</div>
-            <div style={{ fontSize: '26px', fontWeight: 700, color: colorTextoPrincipal, fontVariantNumeric: 'tabular-nums' }}>
-              {reloj}
-            </div>
-          </div>
+          {!ocultarHora && !horaEnStock && cajaHora}
           {!modoFijo && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               {autoGuardando && (
@@ -1737,6 +1839,7 @@ const CocinaMonitorLayout = ({
           )}
         </div>
       </header>
+      )}
       <AlertaInventarioFranja getToken={getToken} />
 
       {/* Panel de personalización visual */}
@@ -1873,27 +1976,8 @@ const CocinaMonitorLayout = ({
           />
         </div>
       )}
-      {/* Stock elegido: fila propia, mismo lugar en modo normal y fijo, tamaño TV, hasta 2 filas y «+N más». */}
-      {stockFranjaOn && (
-        <div
-          style={{
-            padding: '12px 24px',
-            borderBottom: `1px solid ${colorAcento}11`,
-            display: 'flex',
-            alignItems: 'center',
-            flexShrink: 0,
-          }}
-        >
-          <StockInventarioFranja
-            claves={clavesFranja}
-            getToken={getToken}
-            colorTexto={colorTextoPrincipal}
-            colorAcento={colorAcento}
-            tamano="tv"
-            filas={2}
-          />
-        </div>
-      )}
+      {/* Stock elegido: arriba (bajo la barra) o abajo (pie de la pantalla). */}
+      {!stockAbajo && franjaStock}
 
       {/* Selector de vistas (solo modo personalizado, no fijo) */}
       {vistasCocina && !modoFijo && (
@@ -2208,6 +2292,8 @@ const CocinaMonitorLayout = ({
           </div>
         )}
       </div>
+
+      {stockAbajo && franjaStock}
 
       {/* Marca de modo fijo (esquina) */}
       {modoFijo && (

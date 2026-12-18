@@ -523,6 +523,16 @@ const MonitorConfigPanel = ({
   return (
     <div style={{ padding: '16px 24px 20px' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '24px 32px' }}>
+        <div style={{ width: '100%', flex: '1 1 100%' }}>
+          <div style={sectionTitle(colorAcento)}>Encabezado</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'flex-end' }}>
+            <CheckG k="ocultarTituloVista" label="Ocultar título Ver cocina" help="Quita el nombre de la vista y su icono. Personalizar se queda para poder volver a mostrarlo." {...checkGProps} />
+            <CheckG k="ocultarIconoPantallaCompleta" label="Ocultar pantalla completa" help="Quita el icono de ampliar a toda la pantalla." {...checkGProps} />
+            <CheckG k="ocultarPendientes" label="Ocultar cuadro de Pendientes" {...checkGProps} />
+            <CheckG k="ocultarHora" label="Ocultar la hora" {...checkGProps} />
+            <CheckG k="horaJuntoStock" label="Hora en la fila del stock" help="Saca la hora de la barra y la pone en la misma fila de los cuadros, arriba o abajo según el lugar del stock." {...checkGProps} />
+          </div>
+        </div>
         {!stockMio || stockMio.habilitado ? (
           <div style={{ width: '100%', flex: '1 1 100%' }}>
             <StockInventarioSelector
@@ -535,6 +545,7 @@ const MonitorConfigPanel = ({
               colorAcento={colorAcento}
               max={stockMio ? stockMio.max : 40}
               catalogo={stockMio ? stockMio.catalogo : null}
+              aspectoPantalla
             />
           </div>
         ) : null}

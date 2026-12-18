@@ -22,6 +22,7 @@ const PersonalizarMonitorRemoto = ({
   const [localDesign, setLocalDesign] = useState(() => snapshotConfigPerfil(DEFAULT_CONFIG));
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
+  const edicionRef = useRef(0);
   const [mensaje, setMensaje] = useState(null);
   const saveTimerRef = useRef(null);
   const pendingConfigRef = useRef(null);
@@ -229,6 +230,7 @@ const PersonalizarMonitorRemoto = ({
 
   useEffect(() => {
     let alive = true;
+    const edicionAlPedir = edicionRef.current;
     (async () => {
       setCargando(true);
       setMensaje(null);
@@ -239,9 +241,10 @@ const PersonalizarMonitorRemoto = ({
         const vis = await axios.get(`${base}/api/pantallas-cocina/${numero}/config-visual`, {
           headers: { Authorization: `Bearer ${token}` }, timeout: 5000,
         });
+        if (!alive || edicionRef.current !== edicionAlPedir) return;
         const data = vis.data?.data;
         const aplicar = aplicarYPublicarRef.current;
-        if (alive && data?.tieneOverride && data.config && Object.keys(data.config).length > 0) {
+        if (data?.tieneOverride && data.config && Object.keys(data.config).length > 0) {
           aplicar?.(data.config);
           return;
         }
@@ -250,7 +253,7 @@ const PersonalizarMonitorRemoto = ({
           const res = await axios.get(`${base}/api/perfiles-ver-cocina/${perfil}`, {
             headers: { Authorization: `Bearer ${token}` }, timeout: 5000,
           });
-          if (alive) {
+          if (alive && edicionRef.current === edicionAlPedir) {
             aplicar?.(res.data?.data?.config || {});
             setPerfilSelId(perfil);
           }
@@ -261,13 +264,12 @@ const PersonalizarMonitorRemoto = ({
           const res = await axios.get(`${base}/api/cocineros/${cid}/perfil-ver-cocina`, {
             headers: { Authorization: `Bearer ${token}` }, timeout: 5000,
           });
-          if (alive) aplicar?.(res.data?.data || {});
+          if (alive && edicionRef.current === edicionAlPedir) aplicar?.(res.data?.data || {});
           return;
         }
-        if (alive) aplicar?.(DEFAULT_CONFIG);
+        if (alive && edicionRef.current === edicionAlPedir) aplicar?.(DEFAULT_CONFIG);
       } catch (err) {
-        if (alive) {
-          aplicarYPublicarRef.current?.(DEFAULT_CONFIG);
+        if (alive && edicionRef.current === edicionAlPedir) {
           if (err?.response?.status !== 404) {
             setMensaje({ tipo: 'error', texto: 'No se pudo cargar el diseño actual' });
           }
@@ -280,6 +282,7 @@ const PersonalizarMonitorRemoto = ({
   }, [numero]);
 
   const onChange = useCallback((nueva) => {
+    edicionRef.current += 1;
     const completa = aplicarYPublicar(nueva);
     pendingConfigRef.current = completa;
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);

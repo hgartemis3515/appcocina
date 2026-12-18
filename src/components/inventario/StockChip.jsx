@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { estadoBase, partesTexto } from './estadoStock';
 import './stockChip.css';
 
@@ -38,7 +39,8 @@ function formatoDelta(n) {
  * `estado` es la cara (de `estadoStock`); el contenido sale del estado base para no perder el último dato.
  * Anima solo lo que cambió (número, pulso a bajo, anillo doble a agotado, «+N» al reponer) y solo si `animar`.
  */
-export default function StockChip({ item, estado, tamano = 'kds', listo = true, animar = true, subtitulo, colorTexto, colorAcento, style }) {
+export default function StockChip({ item, estado, tamano = 'kds', listo = true, animar = true, subtitulo, colorTexto, colorAcento, style, estilo }) {
+  const reduced = useReducedMotion();
   const base = estadoBase(item);
   const cara = estado || base;
   const queda = Number(item && item.queda);
@@ -108,14 +110,40 @@ export default function StockChip({ item, estado, tamano = 'kds', listo = true, 
   const palabra = PALABRA[cara] || '';
   const etiqueta = [nombre, palabra, base === 'agotado' || base === 'sinDato' ? '' : `${texto} ${item && item.unidad ? item.unidad : ''}`.trim()]
     .filter(Boolean).join(', ');
+  const quedaN = Number(item && item.queda);
+  const enAlerta = !!(estilo && estilo.alerta && Number.isFinite(quedaN) && quedaN <= estilo.alertaMin);
+  const caja = estilo ? {
+    '--stk-letra': `${estilo.letra}px`,
+    '--stk-numero': `${estilo.numero}px`,
+    '--stk-agotado': `${estilo.agotadoTam}px`,
+    '--stk-agotado-color': estilo.agotadoColor,
+    borderRadius: estilo.radio,
+    borderWidth: estilo.grosor,
+    borderStyle: 'solid',
+    borderColor: enAlerta ? '#ef4444' : estilo.colorBorde,
+    background: estilo.colorFondo,
+    color: estilo.colorLetra,
+    padding: `${Math.max(4, Math.round(estilo.tam * 0.28))}px ${Math.max(8, Math.round(estilo.tam * 0.5))}px`,
+    minHeight: Math.round(estilo.tam * 2.6),
+    alignSelf: 'flex-start',
+    height: 'auto',
+    marginRight: -estilo.grosor,
+    marginBottom: -estilo.grosor,
+    flex: '0 0 auto',
+    width: 'auto',
+    maxWidth: '16rem',
+    whiteSpace: 'normal',
+  } : null;
 
   return (
-    <span
+    <motion.span
       key={`c${anim.pulso}`}
-      className={`stk-chip stk-chip--${tamano} stk-chip--${cara}${anim.pulso ? ' stk-chip--pulso' : ''}`}
-      style={{ color: colorTexto || '#fff', ...(cara === 'suficiente' && colorAcento ? { borderColor: `${colorAcento}33` } : null), ...style }}
+      className={`stk-chip stk-chip--${tamano} stk-chip--${cara}${estilo ? ' stk-chip--pegado' : ''}${anim.pulso ? ' stk-chip--pulso' : ''}${enAlerta ? ' stk-chip--alerta' : ''}`}
+      style={{ color: (estilo && estilo.colorLetra) || colorTexto || '#fff', ...(cara === 'suficiente' && colorAcento && !estilo ? { borderColor: `${colorAcento}33` } : null), ...caja, ...style }}
       aria-label={etiqueta}
       data-estado={cara}
+      animate={enAlerta && !reduced ? { opacity: [1, 0.4, 1] } : { opacity: 1 }}
+      transition={enAlerta && !reduced ? { duration: 0.9, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.2 }}
     >
       <FormaStock estado={cara === 'desconectado' ? base : cara} />
       <span className="stk-cuerpo">
@@ -127,6 +155,6 @@ export default function StockChip({ item, estado, tamano = 'kds', listo = true, 
       </span>
       {anim.anillo ? <span key={`a${anim.anillo}`} className="stk-anillo" aria-hidden="true" /> : null}
       {anim.mas ? <span className="stk-mas" aria-hidden="true">{anim.mas}</span> : null}
-    </span>
+    </motion.span>
   );
 }

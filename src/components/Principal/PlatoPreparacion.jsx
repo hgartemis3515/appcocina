@@ -11,6 +11,7 @@ import { cantidadGuarnicionEfectiva, complementosVisiblesEnTablaKds, nombreGuarn
 import useTiposPlatoReglas from '../../hooks/useTiposPlatoReglas';
 import { itemAplicaReglaContador } from '../../utils/tipoPlatoReglasCocina';
 import { platoOcultaCronometroCocina } from '../../utils/platoFlagsCocina';
+import { cambiosGuarnicionVista } from '../../utils/vistaGGuarnicion';
 
 /**
  * Componente aislado para un plato en "EN PREPARACIÓN".
@@ -432,17 +433,17 @@ const PlatoPreparacion = ({
           const salieron = Array.isArray(g?.salieron) ? g.salieron : [];
           const entraron = Array.isArray(g?.entraron) ? g.entraron : [];
           const n = Math.max(salieron.length, entraron.length);
-          if (!n) return null;
           const pares = [];
           for (let i = 0; i < n; i += 1) {
             const salio = String(salieron[i]?.opcion || salieron[i]?.nombre || '').trim();
             const entro = String(entraron[i]?.opcion || entraron[i]?.nombre || '').trim();
             if (salio || entro) pares.push({ salio, entro });
           }
-          if (!pares.length) return null;
+          const lista = pares.length ? pares : cambiosGuarnicionVista(plato);
+          if (!lista.length) return null;
           return (
             <div className="basis-full pl-1 text-[13px] font-bold leading-tight" style={{ fontFamily: 'Arial, sans-serif' }}>
-              {pares.map((par, i) => (
+              {lista.map((par, i) => (
                 <div key={`${par.salio}-${par.entro}-${i}`}>
                   {par.salio ? <span style={{ textDecoration: 'line-through' }}>{par.salio}</span> : null}
                   {par.salio && par.entro ? ' → ' : null}

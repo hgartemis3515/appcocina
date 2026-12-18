@@ -5,6 +5,54 @@ import StockChip, { FormaStock } from './StockChip';
 
 const MAX_ANIMADOS = 5; // más cambios juntos (reconexión, cierre de día) se aplican sin animar
 
+function numEntre(valor, min, max, fallback) {
+  const n = Number(valor);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+
+function colorHex(valor, fallback) {
+  return /^#[0-9a-fA-F]{6}$/.test(String(valor || '')) ? String(valor).toLowerCase() : fallback;
+}
+
+/** Aspecto de los cuadros en Ver cocina y Distribuir. */
+export function estiloStockPantalla(config, clave) {
+  const c = config || {};
+  const tamBase = numEntre(c.stockCuadroTam, 14, 48, 22);
+  const base = {
+    tam: tamBase,
+    letra: numEntre(c.stockLetraTam, 12, 40, 16),
+    numero: numEntre(c.stockNumeroTam, 14, 56, 28),
+    colorLetra: colorHex(c.stockColorLetra, '#f4f1ea'),
+    colorFondo: colorHex(c.stockColorFondo, '#14141f'),
+    colorBorde: colorHex(c.stockColorBorde, '#d4af37'),
+    grosor: numEntre(c.stockGrosor, 1, 8, 2),
+    alerta: c.stockAlertaActiva === true,
+    alertaMin: numEntre(c.stockAlertaMin, 0, 99, 2),
+    agotadoTam: numEntre(c.stockAgotadoTam, 10, 48, 22),
+    agotadoColor: colorHex(c.stockAgotadoColor, '#ffd6d6'),
+  };
+  const propio = clave && c.stockCuadros && c.stockCuadros[clave];
+  const src = propio && typeof propio === 'object' ? propio : null;
+  const tam = src && src.tam != null ? numEntre(src.tam, 14, 48, base.tam) : base.tam;
+  const estilo = src ? {
+    tam,
+    letra: src.letra != null ? numEntre(src.letra, 12, 40, base.letra) : base.letra,
+    numero: src.numero != null ? numEntre(src.numero, 14, 56, base.numero) : base.numero,
+    colorLetra: src.colorLetra ? colorHex(src.colorLetra, base.colorLetra) : base.colorLetra,
+    colorFondo: src.colorFondo ? colorHex(src.colorFondo, base.colorFondo) : base.colorFondo,
+    colorBorde: src.colorBorde ? colorHex(src.colorBorde, base.colorBorde) : base.colorBorde,
+    grosor: src.grosor != null ? numEntre(src.grosor, 1, 8, base.grosor) : base.grosor,
+    alerta: src.alerta != null ? src.alerta === true : base.alerta,
+    alertaMin: src.alertaMin != null ? numEntre(src.alertaMin, 0, 99, base.alertaMin) : base.alertaMin,
+    agotadoTam: src.agotadoTam != null ? numEntre(src.agotadoTam, 10, 48, base.agotadoTam) : base.agotadoTam,
+    agotadoColor: src.agotadoColor ? colorHex(src.agotadoColor, base.agotadoColor) : base.agotadoColor,
+  } : { ...base, tam };
+  estilo.radio = Math.min(22, Math.max(12, Math.round(estilo.tam * 0.55)));
+  estilo.propio = !!src;
+  return estilo;
+}
+
 /**
  * Franja de stock elegido. Orden estable (el de la persona), sin scroll horizontal:
  * hasta `filas` filas y lo que no entra se resume en «+N más».
@@ -20,6 +68,8 @@ export default function StockInventarioFranja({
   filas = 2,
   onMas,
   acciones,
+  estilo,
+  configVisual,
 }) {
   const propio = useStockOperativo({ activo: !stockCompartido, claves, getToken });
   const stock = stockCompartido || propio;
@@ -97,7 +147,7 @@ export default function StockInventarioFranja({
       ) : stock.error ? (
         <span className="stk-aviso">No se pudo leer el stock · reintentando</span>
       ) : null}
-      <div ref={filaRef} className="stk-fila">
+      <div ref={filaRef} className={(estilo || configVisual) ? 'stk-fila stk-fila--pegada' : 'stk-fila'}>
         {stock.listo
           ? visibles.map((it) => (
             <StockChip
@@ -108,6 +158,7 @@ export default function StockInventarioFranja({
               animar={animar}
               colorTexto={colorTexto}
               colorAcento={colorAcento}
+              estilo={configVisual ? estiloStockPantalla(configVisual, it.clave) : estilo}
             />
           ))
           : visibles.map((it) => (
@@ -122,7 +173,6 @@ export default function StockInventarioFranja({
             : <span className="stk-mas-n" style={{ cursor: 'default' }}>+{resto} más</span>
         ) : null}
       </div>
-      {conectado && !stock.error && hora ? <span className="stk-hora">al {hora}</span> : null}
       {acciones}
       <span className="stk-solo-lector" role="status" aria-live="polite">{anuncio}</span>
     </div>

@@ -87,6 +87,7 @@
 @media (prefers-reduced-motion: reduce) {
   .stk-num--entra { animation: stk-fade 120ms ease; }
   .stk-chip--pulso { animation: none; }
+  .stk-chip--alerta { animation: none; }
   .stk-anillo { display: none; }
   .stk-mas { animation: stk-mas-quieto 3000ms linear forwards; }
 }
@@ -98,6 +99,11 @@
 /* Desconectado: cada chip ya baja a 55 % (cara «desconectado»); la tira no vuelve a atenuar. */
 .stk-valor--pares { align-items: flex-end; }
 .stk-fila { display: flex; flex-wrap: wrap; gap: 12px; min-width: 0; flex: 1; transition: opacity 300ms ease; }
+.stk-fila--pegada { gap: 0; align-items: flex-start; }
+.stk-chip--pegado { align-self: flex-start; height: auto; }
+.stk-chip--pegado .stk-nombre { font-size: var(--stk-letra); max-width: none; overflow: visible; text-overflow: clip; white-space: normal; }
+.stk-chip--pegado .stk-num { font-size: var(--stk-numero); color: inherit; }
+.stk-chip--pegado.stk-chip--agotado .stk-num { font-size: var(--stk-agotado, var(--stk-numero)); color: var(--stk-agotado-color, #ffd6d6); }
 .stk-aviso { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; color: #fbbf24; font-weight: 800; font-size: 16px; }
 .stk-tira--tv .stk-aviso { font-size: 20px; }
 .stk-hora { flex-shrink: 0; color: #9ca3af; font-size: 13px; }

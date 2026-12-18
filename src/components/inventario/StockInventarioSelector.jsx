@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useStockOperativo } from './useStockOperativo';
 import { estadoBase } from './estadoStock';
 import { FormaStock } from './StockChip';
+import { estiloStockPantalla } from './StockInventarioFranja';
 import './stockChip.css';
 
 function norm(s) {
@@ -13,6 +14,50 @@ function textoFila(it) {
   if (e === 'sinDato') return 'SIN DATO hoy';
   if (e === 'agotado') return 'AGOTADO';
   return `${it.texto || ''} ${it.unidad || ''}${e === 'bajo' ? ' · BAJO' : ''}`.trim();
+}
+
+function CuadroPropio({ nombre, look, boton, sec, acento, onPatch, onQuitar }) {
+  const paso = (campo, valor, delta, min, maximo) => onPatch({ [campo]: Math.min(maximo, Math.max(min, valor + delta)) });
+  return (
+    <div style={{ margin: '0 0 12px', padding: 12, borderRadius: 12, border: `1px solid ${acento}`, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <strong style={{ flex: 1, fontSize: 15 }}>Solo {nombre}</strong>
+        <button type="button" className="stk-btn" onClick={onQuitar} style={{ ...boton, padding: '0 12px' }}>Igual que todos</button>
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+        {[
+          ['Tamaño', 'tam', look.tam, 14, 48],
+          ['Letra', 'letra', look.letra, 12, 40],
+          ['Número', 'numero', look.numero, 14, 56],
+          ['Grosor', 'grosor', look.grosor, 1, 8],
+          ['AGOTADO', 'agotadoTam', look.agotadoTam, 10, 48],
+        ].map(([etiqueta, campo, valor, min, maximo]) => (
+          <div key={campo} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ minWidth: 72, fontSize: 14, fontWeight: 700 }}>{etiqueta}</span>
+            <button type="button" className="stk-btn" aria-label={`Bajar ${etiqueta} de ${nombre}`} onClick={() => paso(campo, valor, -1, min, maximo)} style={boton}>−</button>
+            <span style={{ minWidth: 28, textAlign: 'center', fontWeight: 800 }}>{valor}</span>
+            <button type="button" className="stk-btn" aria-label={`Subir ${etiqueta} de ${nombre}`} onClick={() => paso(campo, valor, 1, min, maximo)} style={boton}>+</button>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+        {[
+          ['Letra', 'colorLetra', look.colorLetra],
+          ['Fondo', 'colorFondo', look.colorFondo],
+          ['Borde', 'colorBorde', look.colorBorde],
+          ['AGOTADO', 'agotadoColor', look.agotadoColor],
+        ].map(([etiqueta, campo, valor]) => (
+          <label key={campo} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 700 }}>
+            {etiqueta}
+            <input type="color" value={valor} aria-label={`${etiqueta} de ${nombre}`} onChange={(e) => onPatch({ [campo]: e.target.value })} style={{ width: 44, height: 36, padding: 0, border: 0, background: 'transparent' }} />
+          </label>
+        ))}
+      </div>
+      <p style={{ margin: 0, color: sec, fontSize: 13 }}>
+        {look.propio ? 'Este cuadro tiene estilo propio.' : 'Todavía usa el estilo de todos. El primer cambio lo separa.'}
+      </p>
+    </div>
+  );
 }
 
 /**
@@ -31,10 +76,12 @@ export default function StockInventarioSelector({
   max = 40,
   catalogo = null,
   conInterruptor = true,
+  aspectoPantalla = false,
   error = '',
 }) {
   const [busqueda, setBusqueda] = useState('');
   const [familia, setFamilia] = useState('todas');
+  const [ajusteClave, setAjusteClave] = useState('');
   const propio = useStockOperativo({ activo: !stockCompartido, claves: null, getToken });
   const stock = stockCompartido || propio;
   const texto = colorTexto || '#fff';
@@ -43,6 +90,19 @@ export default function StockInventarioSelector({
   const activo = configVisual.stockInventarioActivo === true;
   const elegidas = Array.isArray(configVisual.stockInventarioClaves) ? configVisual.stockInventarioClaves : [];
   const lleno = elegidas.length >= max;
+  const look = estiloStockPantalla(configVisual);
+  const cuadros = configVisual.stockCuadros && typeof configVisual.stockCuadros === 'object' ? configVisual.stockCuadros : {};
+  const paso = (clave, valor, delta, min, maximo) => guardar({ [clave]: Math.min(maximo, Math.max(min, valor + delta)) });
+  const ponerCuadro = (claveProducto, patch) => {
+    const prev = cuadros[claveProducto] && typeof cuadros[claveProducto] === 'object' ? cuadros[claveProducto] : {};
+    guardar({ stockCuadros: { ...cuadros, [claveProducto]: { ...prev, ...patch } } });
+  };
+  const quitarCuadro = (claveProducto) => {
+    const next = { ...cuadros };
+    delete next[claveProducto];
+    guardar({ stockCuadros: next });
+    setAjusteClave('');
+  };
 
   // Catálogo del admin (vacío o ausente = todo). Lo del catálogo que hoy no trae stock se ve como «sin dato» y se puede elegir.
   const todos = useMemo(() => {
@@ -121,6 +181,87 @@ export default function StockInventarioSelector({
         ) : null}
       </div>
 
+      {aspectoPantalla ? (
+      <div style={{ margin: '4px 0 14px', padding: 12, borderRadius: 12, border: '1px solid #26263a', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <strong style={{ fontSize: 16 }}>Cuadro en pantalla</strong>
+        <p style={{ margin: 0, color: sec, fontSize: 14, lineHeight: 1.35 }}>
+          En Ver cocina y en Distribuir los cuadros van pegados, con esquinas redondas.
+        </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <span style={{ minWidth: 72, fontSize: 14, fontWeight: 700 }}>Lugar</span>
+          {[
+            ['arriba', 'Arriba'],
+            ['abajo', 'Abajo'],
+          ].map(([valor, etiqueta]) => {
+            const on = (configVisual.stockPosicion === 'abajo' ? 'abajo' : 'arriba') === valor;
+            return (
+              <button
+                key={valor}
+                type="button"
+                className="stk-btn"
+                aria-pressed={on}
+                onClick={() => guardar({ stockPosicion: valor })}
+                style={chipFam(on)}
+              >
+                {etiqueta}
+              </button>
+            );
+          })}
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+          {[
+            ['Tamaño', 'stockCuadroTam', look.tam, 14, 48],
+            ['Letra', 'stockLetraTam', look.letra, 12, 40],
+            ['Número', 'stockNumeroTam', look.numero, 14, 56],
+            ['Grosor', 'stockGrosor', look.grosor, 1, 8],
+            ['AGOTADO', 'stockAgotadoTam', look.agotadoTam, 10, 48],
+          ].map(([etiqueta, clave, valor, min, maximo]) => (
+            <div key={clave} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ minWidth: 72, fontSize: 14, fontWeight: 700 }}>{etiqueta}</span>
+              <button type="button" className="stk-btn" aria-label={`Bajar ${etiqueta}`} onClick={() => paso(clave, valor, -1, min, maximo)} style={boton}>−</button>
+              <span style={{ minWidth: 28, textAlign: 'center', fontWeight: 800 }}>{valor}</span>
+              <button type="button" className="stk-btn" aria-label={`Subir ${etiqueta}`} onClick={() => paso(clave, valor, 1, min, maximo)} style={boton}>+</button>
+            </div>
+          ))}
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+          {[
+            ['Letra', 'stockColorLetra', look.colorLetra],
+            ['Fondo', 'stockColorFondo', look.colorFondo],
+            ['Borde', 'stockColorBorde', look.colorBorde],
+            ['AGOTADO', 'stockAgotadoColor', look.agotadoColor],
+          ].map(([etiqueta, clave, valor]) => (
+            <label key={clave} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 700 }}>
+              {etiqueta}
+              <input type="color" value={valor} aria-label={`Color de ${etiqueta}`} onChange={(e) => guardar({ [clave]: e.target.value })} style={{ width: 44, height: 36, padding: 0, border: 0, background: 'transparent' }} />
+            </label>
+          ))}
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={look.alerta}
+          className="stk-btn"
+          onClick={() => guardar({ stockAlertaActiva: !look.alerta })}
+          style={{ ...boton, display: 'inline-flex', alignItems: 'center', gap: 10, padding: '0 14px', alignSelf: 'flex-start', borderColor: look.alerta ? acento : `${acento}44` }}
+        >
+          <span aria-hidden="true" style={{ width: 40, height: 24, borderRadius: 999, background: look.alerta ? acento : '#3a3a52', position: 'relative', flexShrink: 0 }}>
+            <span style={{ position: 'absolute', top: 3, left: 3, width: 18, height: 18, borderRadius: 999, background: '#fff', transform: look.alerta ? 'translateX(16px)' : 'none', transition: 'transform 200ms cubic-bezier(0.23, 1, 0.32, 1)' }} />
+          </span>
+          Alerta cuando queda poco
+        </button>
+        {look.alerta ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ minWidth: 72, fontSize: 14, fontWeight: 700 }}>Mínimo</span>
+            <button type="button" className="stk-btn" aria-label="Bajar mínimo de alerta" onClick={() => paso('stockAlertaMin', look.alertaMin, -1, 0, 99)} style={boton}>−</button>
+            <span style={{ minWidth: 28, textAlign: 'center', fontWeight: 800 }}>{look.alertaMin}</span>
+            <button type="button" className="stk-btn" aria-label="Subir mínimo de alerta" onClick={() => paso('stockAlertaMin', look.alertaMin, 1, 0, 99)} style={boton}>+</button>
+            <span style={{ color: sec, fontSize: 13 }}>Parpadea si el stock es este número o menos.</span>
+          </div>
+        ) : null}
+      </div>
+      ) : null}
+
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '0 0 8px' }}>
         <p style={{ margin: 0, fontSize: 16, fontWeight: 700, flex: 1 }}>Elegidos ({elegidas.length} de {max})</p>
         {elegidas.length ? (
@@ -158,11 +299,27 @@ export default function StockInventarioSelector({
                 <button type="button" className="stk-btn" aria-label={`Subir ${it.nombre}`} onClick={() => mover(clave, -1)} disabled={idx === 0} style={{ ...boton, opacity: idx === 0 ? 0.35 : 1 }}>↑</button>
                 <button type="button" className="stk-btn" aria-label={`Bajar ${it.nombre}`} onClick={() => mover(clave, 1)} disabled={idx === elegidas.length - 1} style={{ ...boton, opacity: idx === elegidas.length - 1 ? 0.35 : 1 }}>↓</button>
                 <button type="button" className="stk-btn" onClick={() => alternar(clave)} style={{ ...boton, padding: '0 12px', color: '#fda4af' }}>Quitar</button>
+                {aspectoPantalla ? (
+                  <button type="button" className="stk-btn" onClick={() => setAjusteClave(ajusteClave === clave ? '' : clave)} style={{ ...boton, padding: '0 12px', background: ajusteClave === clave ? acento : 'transparent', color: ajusteClave === clave ? '#1a1200' : texto }}>
+                    Este cuadro
+                  </button>
+                ) : null}
               </li>
             );
           })}
         </ol>
       )}
+      {aspectoPantalla && ajusteClave && elegidas.includes(ajusteClave) ? (
+        <CuadroPropio
+          nombre={(porClave[ajusteClave] && porClave[ajusteClave].nombre) || ajusteClave}
+          look={estiloStockPantalla(configVisual, ajusteClave)}
+          boton={boton}
+          sec={sec}
+          acento={acento}
+          onPatch={(patch) => ponerCuadro(ajusteClave, patch)}
+          onQuitar={() => quitarCuadro(ajusteClave)}
+        />
+      ) : null}
 
       <input
         type="search"
