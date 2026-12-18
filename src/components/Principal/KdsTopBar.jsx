@@ -20,10 +20,11 @@ import { FormaStock } from "../inventario/StockChip";
 import { useStockMio } from "../inventario/useStockMio";
 import { useStockOperativo } from "../inventario/useStockOperativo";
 import { itemsDeClaves, resumenEstados } from "../inventario/estadoStock";
-
-const CLAVE_TIRA_OCULTA = "kdsStockTiraOculta";
+import NubeStockCocina from "../inventario/NubeStockCocina";
 import BotonCandadoCocina from "../common/BotonCandadoCocina";
 import ChatFabCocina from "../Chat/ChatFabCocina";
+
+const CLAVE_TIRA_OCULTA = "kdsStockTiraOculta";
 
 /**
  * KdsTopBar — Barra superior compartida por las 3 vistas KDS
@@ -96,7 +97,7 @@ const KdsTopBar = ({
   };
   const misClaves = mio.soportado ? mio.claves : [];
   const tiraOn = mio.habilitado && misClaves.length > 0 && tiraVisible;
-  const stock = useStockOperativo({ activo: mio.habilitado && (tiraOn || stockAbierto), claves: null });
+  const stock = useStockOperativo({ activo: true, claves: null });
   const resumen = misClaves.length && stock.listo ? resumenEstados(itemsDeClaves(stock.items, misClaves)) : null;
 
   // Cerrar el menú overflow al hacer click fuera
@@ -403,6 +404,7 @@ const KdsTopBar = ({
           onTiraVisible={cambiarTira}
         />
       ) : null}
+      <NubeStockCocina stock={stock} />
     </header>
     {tiraOn ? (
       <div

@@ -28,6 +28,8 @@ export function useStockOperativo({ activo, claves, getToken }) {
   const [estado, setEstado] = useState({
     items: [],
     familias: [],
+    modal: null,
+    modalGuardado: false,
     conectado: true,
     actualizado: '',
     dia: '',
@@ -65,6 +67,8 @@ export function useStockOperativo({ activo, claves, getToken }) {
       setEstado({
         items,
         familias: data.familias || [],
+        modal: data.modal || null,
+        modalGuardado: data.modalGuardado === true,
         conectado: true,
         actualizado: data.actualizado || '',
         dia: data.dia || '',
@@ -101,5 +105,5 @@ export function useStockOperativo({ activo, claves, getToken }) {
     return soltar;
   }, [activo, cargar, getToken]);
 
-  return estado;
+  return { ...estado, refrescar: cargar };
 }

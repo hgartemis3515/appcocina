@@ -8,6 +8,7 @@ import { clavesFranjaMonitor, useStockMio } from '../useStockMio';
 import KdsTopBar from '../../Principal/KdsTopBar';
 
 jest.mock('../../../config/apiConfig', () => ({ getServerBaseUrl: () => 'http://srv' }));
+jest.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ getToken: () => 't' }) }));
 jest.mock('../../common/BotonCandadoCocina', () => () => null);
 jest.mock('../../Chat/ChatFabCocina', () => () => null);
 jest.mock('socket.io-client', () => {
