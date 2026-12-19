@@ -112,6 +112,7 @@ export default function StockChip({ item, estado, tamano = 'kds', listo = true, 
     .filter(Boolean).join(', ');
   const quedaN = Number(item && item.queda);
   const enAlerta = !!(estilo && estilo.alerta && Number.isFinite(quedaN) && quedaN <= estilo.alertaMin);
+  const caraAgotado = cara === 'agotado';
   const caja = estilo ? {
     '--stk-letra': `${estilo.letra}px`,
     '--stk-numero': `${estilo.numero}px`,
@@ -120,9 +121,10 @@ export default function StockChip({ item, estado, tamano = 'kds', listo = true, 
     borderRadius: estilo.radio,
     borderWidth: estilo.grosor,
     borderStyle: 'solid',
-    borderColor: enAlerta ? '#ef4444' : estilo.colorBorde,
-    background: estilo.colorFondo,
-    color: estilo.colorLetra,
+    // El personalizar no puede tapar la cara agotado (rojo); si no, en el monitor se ve como stock normal.
+    borderColor: (caraAgotado || enAlerta) ? '#ef4444' : estilo.colorBorde,
+    background: caraAgotado ? '#3f1212' : estilo.colorFondo,
+    color: caraAgotado ? (estilo.agotadoColor || '#ffd6d6') : estilo.colorLetra,
     padding: `${Math.max(4, Math.round(estilo.tam * 0.28))}px ${Math.max(8, Math.round(estilo.tam * 0.5))}px`,
     minHeight: Math.round(estilo.tam * 2.6),
     alignSelf: 'flex-start',

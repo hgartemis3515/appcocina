@@ -103,7 +103,18 @@
 .stk-chip--pegado { align-self: flex-start; height: auto; }
 .stk-chip--pegado .stk-nombre { font-size: var(--stk-letra); max-width: none; overflow: visible; text-overflow: clip; white-space: normal; }
 .stk-chip--pegado .stk-num { font-size: var(--stk-numero); color: inherit; }
-.stk-chip--pegado.stk-chip--agotado .stk-num { font-size: var(--stk-agotado, var(--stk-numero)); color: var(--stk-agotado-color, #ffd6d6); }
+.stk-chip--pegado.stk-chip--agotado {
+  background: #3f1212 !important;
+  border-color: #ef4444 !important;
+  color: var(--stk-agotado-color, #ffd6d6) !important;
+}
+.stk-chip--pegado.stk-chip--agotado .stk-nombre,
+.stk-chip--pegado.stk-chip--agotado .stk-num,
+.stk-chip--pegado.stk-chip--agotado .stk-palabra {
+  color: var(--stk-agotado-color, #ffd6d6) !important;
+}
+.stk-chip--pegado.stk-chip--agotado .stk-num { font-size: var(--stk-agotado, var(--stk-numero)); }
+.stk-chip--pegado.stk-chip--agotado .stk-forma { color: #ef4444 !important; }
 .stk-aviso { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; color: #fbbf24; font-weight: 800; font-size: 16px; }
 .stk-tira--tv .stk-aviso { font-size: 20px; }
 .stk-hora { flex-shrink: 0; color: #9ca3af; font-size: 13px; }
