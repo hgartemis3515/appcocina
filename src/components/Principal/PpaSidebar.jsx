@@ -13,6 +13,8 @@ import SocketConnectionBadge from '../common/SocketConnectionBadge';
 import { getComandaDisplayLabel, getCantidadComandas, getInfoTicketMismaComanda } from '../../utils/ticketComandaDisplay';
 import PlatoTicketItem from '../common/PlatoTicketItem';
 import { platosTicketVisibles, totalesVistaTicket } from '../../utils/ticketTotales';
+import DesgloseAdelantoTicket from '../common/DesgloseAdelantoTicket';
+import { desgloseAdelantoReserva, etiquetaBotonCobroTicket } from '../../utils/desgloseAdelantoReserva';
 import CobroFacturacionModal from '../common/CobroFacturacionModal';
 import { emitirComprobanteTicket, idsTicketsCobro } from '../../utils/facturacionCobro';
 import BadgeNombreMozo from '../common/BadgeNombreMozo';
@@ -155,7 +157,13 @@ export default function PpaSidebar({ socket, onClose }) {
     }
   };
 
-  const pendientes = items.filter(t => t.estado === 'pendiente_aprobacion');
+  const pendientes = items.filter((t) => {
+    if (t.estado === 'pendiente_aprobacion') return true;
+    const origen = String(t?.origen || '').toLowerCase();
+    const esReserva = origen === 'reserva' || !!t?.reserva;
+    if (!esReserva || t.estado !== 'aprobado' || t.saldoReservaCobrado === true) return false;
+    return (Number(t.total) || 0) - (Number(t.montoCobrado) || 0) > 0.009;
+  });
 
   return (
     <div className="w-80 h-full bg-gray-900 border-l border-gray-700 flex flex-col overflow-hidden">
@@ -293,9 +301,11 @@ export default function PpaSidebar({ socket, onClose }) {
                     <div className="flex items-center gap-1">
                       <FaMoneyBill className="text-green-400 text-xs" />
                       <span className="text-white text-sm font-bold">
-                        {esReserva && !(neto > 0) && !(montoDesc > 0)
+                        {desgloseAdelantoReserva(ticket).mostrar
+                          ? formatCurrency(desgloseAdelantoReserva(ticket).pendiente)
+                          : (esReserva && !(neto > 0) && !(montoDesc > 0)
                           ? 'Sin adelanto'
-                          : formatCurrency(neto)}
+                          : formatCurrency(neto))}
                       </span>
                     </div>
                     {ticket.voucherId && (
@@ -323,6 +333,7 @@ export default function PpaSidebar({ socket, onClose }) {
                       </div>
                     </div>
                   )}
+                  <DesgloseAdelantoTicket ticket={ticket} compact />
                   <div className="mt-2 flex justify-end">
                     <BotonVerEntregaPlatos
                       tickets={[ticket]}
@@ -349,12 +360,16 @@ export default function PpaSidebar({ socket, onClose }) {
                   <button
                     onClick={() => abrirCobro(ticket)}
                     disabled={aprobarLoading[ticket._id]}
-                    className="flex-1 flex items-center justify-center gap-1 bg-green-600 hover:bg-green-500
+                    className={`flex-1 flex items-center justify-center gap-1
                       disabled:bg-gray-600 disabled:cursor-not-allowed text-white text-xs py-1.5 rounded-lg
-                      transition-colors font-medium"
+                      transition-colors font-medium ${
+                        etiquetaBotonCobroTicket(ticket).tono === 'adelanto'
+                          ? 'bg-violet-600 hover:bg-violet-500'
+                          : 'bg-green-600 hover:bg-green-500'
+                      }`}
                   >
                     <FaCheck className="text-xs" />
-                    {aprobarLoading[ticket._id] ? '...' : 'Cobrar'}
+                    {aprobarLoading[ticket._id] ? '...' : etiquetaBotonCobroTicket(ticket).texto}
                   </button>
                   )}
                   {puedeGestionarTickets && ticketPuedeForzarPago(ticket) && !ticket.boucher && (

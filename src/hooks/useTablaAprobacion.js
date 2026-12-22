@@ -699,7 +699,15 @@ export default function useTablaAprobacion({
     )));
   }, []);
 
-  const isPendiente = (t) => t.estado === 'pendiente_aprobacion';
+  const isPendiente = (t) => {
+    if (t.estado === 'pendiente_aprobacion') return true;
+    const origen = String(t?.origen || '').toLowerCase();
+    const esReserva = origen === 'reserva' || !!t?.reserva;
+    if (!esReserva || t.estado !== 'aprobado' || t.saldoReservaCobrado === true) return false;
+    const total = Number(t.total) || 0;
+    const cobrado = Number(t.montoCobrado) || 0;
+    return total - cobrado > 0.009;
+  };
   const cantidadPendientes = items.filter(isPendiente).length;
   const cantidadComandas = items.filter(t => t.tipo === 'comanda_completa' && isPendiente(t)).length;
   // BUG_PAGOS_PARCIALES_APROBACION_COCINA (Fase 6): contar parciales (viven en TicketAprobacion)

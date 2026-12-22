@@ -11,6 +11,8 @@ import {
   estadoEntregaComandaTicket, ticketEsParaLlevar, ticketEsReserva,
 } from '../../utils/ticketAprobacionUi';
 import { totalesVistaTicket, platosTicketVisibles, saldoPendienteTicket } from '../../utils/ticketTotales';
+import { desgloseAdelantoReserva, etiquetaBotonCobroTicket } from '../../utils/desgloseAdelantoReserva';
+import DesgloseAdelantoTicket from './DesgloseAdelantoTicket';
 import { getComandaDisplayLabel, getCantidadComandas } from '../../utils/ticketComandaDisplay';
 import { getMozoNombre, fechaCreacionComandaDeTicket } from '../../utils/ticketSort';
 import { getComplementosDePlato } from '../../utils/platoComplementos';
@@ -46,6 +48,7 @@ export default function CobroFacturacionModal({
 }) {
   const isForzar = mode === 'forzar';
   const { bruto, neto, montoDesc } = useMemo(() => totalesVistaTicket(ticket), [ticket]);
+  const desgloseReserva = useMemo(() => desgloseAdelantoReserva(ticket), [ticket]);
   const platos = useMemo(() => platosTicketVisibles(ticket), [ticket]);
   const [metodoPago, setMetodoPago] = useState('efectivo');
   const [montoRecibidoStr, setMontoRecibidoStr] = useState('');
@@ -65,7 +68,10 @@ export default function CobroFacturacionModal({
 
   useEffect(() => {
     if (!ticket) return;
-    const total = neto > 0 ? neto : bruto;
+    const desglose = desgloseAdelantoReserva(ticket);
+    const total = desglose.mostrar && desglose.esTicketSena
+      ? desglose.montoCaja
+      : (neto > 0 ? neto : bruto);
     setMetodoPago(ticket.metodoPago || 'efectivo');
     setMontoRecibidoStr(total > 0 ? total.toFixed(2) : '');
     setReferenciaPago(typeof ticket.boucher === 'string' ? ticket.boucher : '');
@@ -111,7 +117,9 @@ export default function CobroFacturacionModal({
 
   if (!ticket) return null;
 
-  const totalCaja = neto > 0 ? neto : bruto;
+  const totalCaja = desgloseReserva.mostrar && desgloseReserva.esTicketSena
+    ? desgloseReserva.montoCaja
+    : (neto > 0 ? neto : bruto);
   const totalCobrar = tipoComprobante !== 'ninguno' && quote?.totales?.importeTotal != null
     ? Number(quote.totales.importeTotal)
     : totalCaja;
@@ -212,7 +220,13 @@ export default function CobroFacturacionModal({
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 id="modal-cobro-title" className="text-base sm:text-lg font-bold text-white truncate">
-                  {isForzar ? 'Forzar cobro y facturación' : 'Cobrar ticket y emitir comprobante'}
+                  {isForzar
+                    ? 'Forzar cobro y facturación'
+                    : (etiquetaBotonCobroTicket(ticket).tono === 'adelanto'
+                      ? etiquetaBotonCobroTicket(ticket).texto
+                      : (etiquetaBotonCobroTicket(ticket).tono === 'pendiente'
+                        ? 'Cobrar pendiente'
+                        : 'Cobrar ticket y emitir comprobante'))}
                 </h2>
                 <span className={`text-[10px] px-2 py-0.5 rounded border font-bold ${badge.bg}`}>{badge.label}</span>
                 {ticketEsParaLlevar(ticket) && (
@@ -316,6 +330,11 @@ export default function CobroFacturacionModal({
                     <span>IGV {quote?.porcentajeIgv != null ? `(${quote.porcentajeIgv}%)` : ''}</span>
                     <span>{quote ? formatCurrency(quote.totales?.igv) : '—'}</span>
                   </div>
+                  {desgloseReserva.mostrar && (
+                    <div className="pt-1">
+                      <DesgloseAdelantoTicket ticket={ticket} />
+                    </div>
+                  )}
                   <div className="flex justify-between items-center pt-1 text-sm">
                     <span className="text-slate-300 font-sans font-bold">Total a cobrar</span>
                     <span className="text-amber-300 font-black text-lg">{formatCurrency(totalCobrar)}</span>
@@ -437,7 +456,11 @@ export default function CobroFacturacionModal({
                     ? 'Procesando...'
                     : tipoComprobante !== 'ninguno' && sincronizar
                       ? (isForzar ? 'Forzar cobro y facturar' : 'Cobrar y facturar')
-                      : (isForzar ? 'Confirmar forzar cobro' : 'Confirmar cobro')}
+                      : (isForzar
+                        ? 'Confirmar forzar cobro'
+                        : (etiquetaBotonCobroTicket(ticket).tono === 'adelanto' || etiquetaBotonCobroTicket(ticket).tono === 'pendiente'
+                          ? 'Cobrar'
+                          : 'Confirmar cobro'))}
                 </button>
               </div>
             </div>

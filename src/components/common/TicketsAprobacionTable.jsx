@@ -6,6 +6,8 @@ import { getComandaDisplayLabel } from '../../utils/ticketComandaDisplay';
 import { getDefaultSortDir, getMozoNombre, groupTicketsComoComandasHtml, ticketParaDetalleGrupo, totalVentasFilasTabla, fechaCreacionComandaDeTicket } from '../../utils/ticketSort';
 import BadgeNombreMozo, { BadgesMozoDeTickets, NombreClienteResalte } from './BadgeNombreMozo';
 import TotalCuentaCobro from './TotalCuentaCobro';
+import DesgloseAdelantoTicket from './DesgloseAdelantoTicket';
+import { desgloseAdelantoReserva, etiquetaBotonCobroTicket } from '../../utils/desgloseAdelantoReserva';
 import {
   formatCurrency, formatDateTime, labelPagoTicket, tipoBadge, etiquetaMesaTicket,
   esTicketComanda, esPagoParcial,
@@ -54,8 +56,8 @@ export function AccionesTicket({
 }) {
   const isComanda = esTicketComanda(ticket);
   const esComandaOParcial = isComanda || esPagoParcial(ticket);
-  const pendiente = ticket.estado === 'pendiente_aprobacion';
-  const puedeAprobar = ticketPuedeAprobarse(ticket);
+  const pendiente = ticket.estado === 'pendiente_aprobacion' || etiquetaBotonCobroTicket(ticket).tono === 'pendiente';
+  const puedeAprobar = ticketPuedeAprobarse(ticket) || etiquetaBotonCobroTicket(ticket).tono === 'pendiente';
   const forzablesGrupo = ticket?._esGrupoComandas
     ? ticketsForzablesDeGrupo(ticket._grupoTickets)
     : [];
@@ -84,8 +86,14 @@ export function AccionesTicket({
               type="button"
               onClick={() => onAprobar(ticket)}
               disabled={aprobarLoading}
-              className={`${btnPad} inline-flex items-center justify-center bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-700 text-white shadow-sm`}
-              title="Cobrar solicitud de cobro"
+              className={`${btnPad} inline-flex items-center justify-center disabled:bg-slate-700 text-white shadow-sm ${
+                etiquetaBotonCobroTicket(ticket).tono === 'adelanto'
+                  ? 'bg-violet-600 hover:bg-violet-500'
+                  : etiquetaBotonCobroTicket(ticket).tono === 'pendiente'
+                    ? 'bg-emerald-600 hover:bg-emerald-500'
+                    : 'bg-emerald-600 hover:bg-emerald-500'
+              }`}
+              title={etiquetaBotonCobroTicket(ticket).texto}
             >
               <FaCheck className={iconCls} />
             </button>
@@ -290,8 +298,13 @@ function FilaTicketAvanzado({
       </td>
       <td className="px-3 py-2 text-right whitespace-nowrap">
         <div className="font-mono font-bold text-white text-sm">
-          <TotalCuentaCobro vista={vistaCobro} neto={neto} montoDesc={montoDesc} />
+          {desgloseAdelantoReserva(ticket).mostrar ? (
+            <span>{formatCurrency(desgloseAdelantoReserva(ticket).totalCuenta)} − {formatCurrency(desgloseAdelantoReserva(ticket).adelanto)} = {formatCurrency(desgloseAdelantoReserva(ticket).pendiente)}</span>
+          ) : (
+            <TotalCuentaCobro vista={vistaCobro} neto={neto} montoDesc={montoDesc} />
+          )}
         </div>
+        {desgloseAdelantoReserva(ticket).mostrar && <DesgloseAdelantoTicket ticket={ticket} compact />}
         <div className="text-[11px] text-slate-400 font-normal">{nPlatos} plato{nPlatos !== 1 ? 's' : ''}</div>
         <div className="mt-1 flex justify-end">
           <BotonVerEntregaPlatos

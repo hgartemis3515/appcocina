@@ -588,6 +588,12 @@ export function generarHtmlComanda({ datos, plantilla, serverOrigin, omitirGuarn
       html += `<div style="padding:1px 0;">Descuento${motivoDesc}: <span style="font-weight:500;">-${simbolo}${montoDesc.toFixed(2)}</span></div>`;
     }
     html += `<div style="font-size:${fontSizeTitle}px;font-weight:700;border-top:2px solid #000;padding-top:4px;margin-top:4px;">${escapeHtml(etiquetas.total)}: ${simbolo}${totalFinal.toFixed(2)}</div>`;
+    const adelantoPrint = Number(datos.adelanto ?? datos.montoCobrado);
+    if (Number.isFinite(adelantoPrint) && adelantoPrint > 0 && (datos.reserva || datos.origen === 'reserva')) {
+      const pendientePrint = Math.max(0, Number((totalFinal - adelantoPrint).toFixed(2)));
+      html += `<div style="padding:1px 0;">Adelanto: <span style="font-weight:500;">-${simbolo}${adelantoPrint.toFixed(2)}</span></div>`;
+      html += `<div style="padding:1px 0;font-weight:700;">Pendiente: ${simbolo}${pendientePrint.toFixed(2)}</div>`;
+    }
 
     // Bloque efectivo: monto recibido + vuelto (solo si método de pago es efectivo)
     if (isTipoPagoEfectivo(datos.tipoPago) && (datos.montoRecibido != null || datos.vuelto != null)) {

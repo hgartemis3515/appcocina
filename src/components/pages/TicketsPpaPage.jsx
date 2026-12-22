@@ -24,6 +24,8 @@ import BadgeNombreMozo, { BadgesMozoDeTickets, NombreClienteResalte } from '../c
 import { nombresClienteDeTicket, nombresClienteDeTickets } from '../../utils/ticketAprobacionUi';
 import { indexarCobroPorCantidad, idsOcultosCobro } from '../../utils/cobroPorCantidadVista';
 import TotalCuentaCobro from '../common/TotalCuentaCobro';
+import DesgloseAdelantoTicket from '../common/DesgloseAdelantoTicket';
+import { desgloseAdelantoReserva, etiquetaBotonCobroTicket, ticketCuentaComoPendiente, ticketCuentaComoCobrado, ticketReservaSaldoPendiente } from '../../utils/desgloseAdelantoReserva';
 import { useConfiguracionCocina } from '../../hooks/useConfiguracionCocina';
 import {
   formatCurrency, formatTime, formatDate, labelPagoTicket, tipoBadge, etiquetaMesaTicket,
@@ -47,7 +49,7 @@ import { platosTicketVisibles, resumenKpisTickets, totalesVistaTicket } from '..
 import BotonVerEntregaPlatos from '../common/ModalPlatosEntrega';
 import CobroFacturacionModal from '../common/CobroFacturacionModal';
 import { emitirComprobanteTicket, idsTicketsCobro } from '../../utils/facturacionCobro';
-import { apiGet, apiPost } from '../../config/apiClient';
+import { apiGet, apiPost, apiPut } from '../../config/apiClient';
 import { imprimirDatosTicketKds } from '../../utils/imprimirTicketCocinaKds';
 import BotonCandadoCocina from '../common/BotonCandadoCocina';
 import { letraRevisionTicket } from '../../utils/comandaPrint/ticketCocinaHtml';
@@ -549,7 +551,7 @@ export default function TicketsPpaPage({ onGoToMenu }) {
 
   const abrirCobro = (ticket, mode = 'cobrar') => {
     if (!ticket) return;
-    if (mode === 'cobrar' && !ticketPuedeAprobarse(ticket)) {
+    if (mode === 'cobrar' && !ticketPuedeAprobarse(ticket) && !ticketReservaSaldoPendiente(ticket)) {
       alert('Este ticket aún no tiene cobro. Use Forzar cobro o espere la solicitud del mozo.');
       return;
     }
@@ -566,6 +568,28 @@ export default function TicketsPpaPage({ onGoToMenu }) {
   };
 
   const abrirForzarPago = (ticket) => abrirCobro(ticket, 'forzar');
+
+  const abrirCobroPendienteReserva = (ticket) => {
+    const ids = new Set(
+      (Array.isArray(ticket?.comandas) ? ticket.comandas : [])
+        .map((c) => String(c?._id || c || ''))
+        .filter(Boolean)
+    );
+    if (ticket?.comandaId) ids.add(String(ticket.comandaId));
+    const pendiente = (items || []).find((t) => {
+      if (!t || String(t._id) === String(ticket._id)) return false;
+      if (t.estado !== 'pendiente_aprobacion') return false;
+      if (!ticketPuedeAprobarse(t)) return false;
+      const otros = (Array.isArray(t.comandas) ? t.comandas : []).map((c) => String(c?._id || c || ''));
+      if (t.comandaId) otros.push(String(t.comandaId));
+      return otros.some((id) => ids.has(id));
+    });
+    if (pendiente) {
+      abrirCobro(pendiente);
+      return;
+    }
+    setCobroModal({ ticket: { ...ticket, _cobrarSaldoReserva: true }, mode: 'cobrar' });
+  };
 
   const handleConfirmCobro = async (payload) => {
     const ticket = cobroModal?.ticket;
@@ -607,6 +631,15 @@ export default function TicketsPpaPage({ onGoToMenu }) {
         if (payload.mode === 'forzar') {
           if (ids.length > 1) await forzarPagoGrupo(ids, pago, usuarioId, cajero);
           else await forzarPagoItem(ticket._id, pago, usuarioId, cajero);
+        } else if (ticket._cobrarSaldoReserva || ticketReservaSaldoPendiente(ticket)) {
+          await apiPut(`/api/pago-adelantado/${ticket._id}/cobrar-saldo`, {
+            metodoPago: pago.metodoPago,
+            montoRecibido: pago.montoRecibido,
+            vuelto: pago.vuelto,
+            usuarioId,
+            usuarioNombre: cajero,
+          });
+          await fetchItems();
         } else {
           const ticketTipo = (ticket.tipo === 'pago_adelantado' || ticket.tipo === 'ADELANTADO') ? 'ADELANTADO' : 'COMANDA';
           await aprobarItem(ticket._id, ticketTipo, usuarioId, cajero);
@@ -645,8 +678,8 @@ export default function TicketsPpaPage({ onGoToMenu }) {
   const itemsPorEstado = useMemo(() => {
     if (filtro === 'reservas') return itemsEnPeriodo.filter(ticketEsReserva);
     const vigentes = itemsEnPeriodo.filter((t) => !ticketReservaAnulada(t));
-    if (filtro === 'pendientes') return vigentes.filter(t => t.estado === 'pendiente_aprobacion');
-    if (filtro === 'aprobados') return vigentes.filter(t => t.estado === 'aprobado');
+    if (filtro === 'pendientes') return vigentes.filter(ticketCuentaComoPendiente);
+    if (filtro === 'aprobados') return vigentes.filter(ticketCuentaComoCobrado);
     if (filtro === 'reportados') return vigentes.filter(t => t.estado === 'reportado');
     if (filtro === 'comandas') return vigentes.filter(t => t.tipo === 'comanda_completa');
     if (filtro === 'adelantados') return vigentes.filter(t => t.tipo === 'pago_adelantado');
@@ -1068,7 +1101,11 @@ export default function TicketsPpaPage({ onGoToMenu }) {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-1">
                           <FaMoneyBill className="text-green-400" />
-                          <TotalCuentaCobro vista={cobroPorCantidad ? (vistaCobroPeriodo.get(String(ticket._id)) || null) : null} neto={neto} montoDesc={montoDesc} />
+                          {desgloseAdelantoReserva(ticket).mostrar ? (
+                            <span className="text-white font-bold">{formatCurrency(desgloseAdelantoReserva(ticket).pendiente)}</span>
+                          ) : (
+                            <TotalCuentaCobro vista={cobroPorCantidad ? (vistaCobroPeriodo.get(String(ticket._id)) || null) : null} neto={neto} montoDesc={montoDesc} />
+                          )}
                         </div>
                         <div className="text-gray-500 text-xs flex items-center gap-2">
                           {ticket.voucherId && <span style={estilosTxtTabla.resto}>V: {ticket.voucherId}</span>}
@@ -1095,6 +1132,7 @@ export default function TicketsPpaPage({ onGoToMenu }) {
                           </div>
                         </div>
                       )}
+                      <DesgloseAdelantoTicket ticket={ticket} />
                       <div className="mt-2 flex justify-end" onClick={(e) => e.stopPropagation()}>
                         <BotonVerEntregaPlatos
                           tickets={[ticket]}
@@ -1127,7 +1165,7 @@ export default function TicketsPpaPage({ onGoToMenu }) {
                     )}
 
                     {/* Acciones según estado del ticket */}
-                    {ticket.estado === 'pendiente_aprobacion' && (
+                    {(ticket.estado === 'pendiente_aprobacion' || ticketReservaSaldoPendiente(ticket)) && (
                       <div className="grid grid-cols-3" onClick={(e) => e.stopPropagation()}>
                         <button
                           onClick={() => handleImprimir(ticket)}
@@ -1141,15 +1179,19 @@ export default function TicketsPpaPage({ onGoToMenu }) {
                             Solo lectura
                           </span>
                         )}
-                        {puedeGestionarTickets && ticketPuedeAprobarse(ticket) && (
+                        {puedeGestionarTickets && (ticketPuedeAprobarse(ticket) || ticketReservaSaldoPendiente(ticket)) && (
                         <button
-                          onClick={() => abrirCobro(ticket)}
+                          onClick={() => (ticketReservaSaldoPendiente(ticket) ? abrirCobroPendienteReserva(ticket) : abrirCobro(ticket))}
                           disabled={aprobarLoading[ticket._id]}
-                          className="min-h-[60px] py-2.5 px-1 flex flex-col items-center justify-center gap-1 bg-emerald-600 hover:bg-emerald-500
-                            disabled:bg-slate-700 disabled:cursor-not-allowed text-white text-[13px] font-extrabold leading-tight"
+                          className={`min-h-[60px] py-2.5 px-1 flex flex-col items-center justify-center gap-1
+                            disabled:bg-slate-700 disabled:cursor-not-allowed text-white text-[12px] font-extrabold leading-tight ${
+                              etiquetaBotonCobroTicket(ticket).tono === 'adelanto'
+                                ? 'bg-violet-600 hover:bg-violet-500'
+                                : 'bg-emerald-600 hover:bg-emerald-500'
+                            }`}
                         >
                           <FaCheck />
-                          {aprobarLoading[ticket._id] ? 'Cobrando...' : 'Cobrar'}
+                          {aprobarLoading[ticket._id] ? 'Cobrando...' : etiquetaBotonCobroTicket(ticket).texto}
                         </button>
                         )}
                         {puedeGestionarTickets && ticketPuedeForzarPago(ticket) && !ticket.boucher && (
@@ -1194,7 +1236,7 @@ export default function TicketsPpaPage({ onGoToMenu }) {
                     )}
 
                     {/* Aprobados: imprimir */}
-                    {ticket.estado === 'aprobado' && (
+                    {ticket.estado === 'aprobado' && !ticketReservaSaldoPendiente(ticket) && (
                       <div onClick={(e) => e.stopPropagation()}>
                         <button
                           onClick={() => handleImprimir(ticket)}
@@ -1602,7 +1644,7 @@ export default function TicketsPpaPage({ onGoToMenu }) {
             sortDir={sortDir}
             onSortChange={handleSortChange}
             onImprimir={handleImprimir}
-            onAprobar={puedeGestionarTickets ? abrirCobro : undefined}
+            onAprobar={puedeGestionarTickets ? ((t) => (ticketReservaSaldoPendiente(t) ? abrirCobroPendienteReserva(t) : abrirCobro(t))) : undefined}
             onReportar={puedeGestionarTickets ? (ticket) => {
               setShowReportarModal(ticket._id);
               setReportarMotivo((prev) => ({ ...prev, [ticket._id]: '' }));
@@ -1637,7 +1679,7 @@ export default function TicketsPpaPage({ onGoToMenu }) {
             mozosDisponibles={mozosDisponibles}
             onMozoFilterChange={setFiltroMozo}
             onImprimir={handleImprimir}
-            onAprobar={puedeGestionarTickets ? abrirCobro : undefined}
+            onAprobar={puedeGestionarTickets ? ((t) => (ticketReservaSaldoPendiente(t) ? abrirCobroPendienteReserva(t) : abrirCobro(t))) : undefined}
             onReportar={puedeGestionarTickets ? (ticket) => {
               setShowReportarModal(ticket._id);
               setReportarMotivo((prev) => ({ ...prev, [ticket._id]: '' }));
@@ -1697,6 +1739,7 @@ export default function TicketsPpaPage({ onGoToMenu }) {
                   const botonesAdelanto = solicitudesGrupo.map((sol) => {
                     const netoSol = totalesVistaTicket(sol).neto;
                     const esParcial = String(sol.tipo || '').toLowerCase() === 'pago_parcial';
+                    const etiquetaSol = etiquetaBotonCobroTicket(sol);
                     return (
                       <button
                         key={sol._id}
@@ -1704,13 +1747,17 @@ export default function TicketsPpaPage({ onGoToMenu }) {
                         disabled={aprobarLoading[sol._id]}
                         onClick={(e) => { e.stopPropagation(); abrirCobro(sol); }}
                         className={`text-[11px] px-2 py-1 rounded-md font-semibold border inline-flex items-center justify-center gap-1 ${
-                          esParcial
+                          etiquetaSol.tono === 'adelanto'
+                            ? 'bg-violet-600 text-white border-violet-400 hover:bg-violet-500'
+                            : esParcial
                             ? 'bg-amber-500/30 text-amber-200 border-amber-500/40 hover:bg-amber-500/50'
                             : 'bg-black text-white border-white/40 hover:bg-neutral-900'
                         }`}
                       >
                         <FaMoneyBill className="text-[10px]" />
-                        {aprobarLoading[sol._id] ? 'Cobrando…' : `Cobrar AD (${formatCurrency(netoSol)})`}
+                        {aprobarLoading[sol._id]
+                          ? 'Cobrando…'
+                          : (etiquetaSol.tono === 'adelanto' ? etiquetaSol.texto : `Cobrar AD (${formatCurrency(netoSol)})`)}
                       </button>
                     );
                   });
