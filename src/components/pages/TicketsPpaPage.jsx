@@ -19,7 +19,7 @@ import TicketSortBar from '../common/TicketSortBar';
 import TicketsAprobacionTable from '../common/TicketsAprobacionTable';
 import TicketsMozosPendientesGrid from '../common/TicketsMozosPendientesGrid';
 import TicketsTablaConfigModal from '../common/TicketsTablaConfigModal';
-import { sortTickets, filterTicketsByMozo, getMozosFromTickets, sortTicketsPendientesPrimero, groupTicketsComoComandasHtml, ticketParaDetalleGrupo, ticketParaCobroGrupo, fechaCreacionComandaDeTicket } from '../../utils/ticketSort';
+import { sortTickets, filterTicketsByMozo, getMozosFromTickets, sortTicketsPendientesPrimero, groupTicketsComoComandasHtml, ticketParaDetalleGrupo, fechaCreacionComandaDeTicket } from '../../utils/ticketSort';
 import BadgeNombreMozo, { BadgesMozoDeTickets, NombreClienteResalte } from '../common/BadgeNombreMozo';
 import { nombresClienteDeTicket, nombresClienteDeTickets } from '../../utils/ticketAprobacionUi';
 import { indexarCobroPorCantidad, idsOcultosCobro } from '../../utils/cobroPorCantidadVista';
@@ -46,6 +46,12 @@ import {
 } from '../../utils/ticketAprobacionUi';
 import { estiloCuerpoParaLlevarTickets, estiloCuerpoSegunReserva, estilosTextoTicketsTabla } from '../../utils/estiloTicketsTabla';
 import { platosTicketVisibles, resumenKpisTickets, totalesVistaTicket } from '../../utils/ticketTotales';
+import {
+  resolverAperturaCobro,
+  sincronizarModalCobroVivo,
+  ticketEsCobrableEnModal,
+  MENSAJE_SIN_MONTO_COBRO,
+} from '../../utils/resolverTicketCobro';
 import BotonVerEntregaPlatos from '../common/ModalPlatosEntrega';
 import CobroFacturacionModal from '../common/CobroFacturacionModal';
 import { emitirComprobanteTicket, idsTicketsCobro } from '../../utils/facturacionCobro';
@@ -551,21 +557,27 @@ export default function TicketsPpaPage({ onGoToMenu }) {
 
   const abrirCobro = (ticket, mode = 'cobrar') => {
     if (!ticket) return;
-    if (mode === 'cobrar' && !ticketPuedeAprobarse(ticket) && !ticketReservaSaldoPendiente(ticket)) {
-      alert('Este ticket aún no tiene cobro. Use Forzar cobro o espere la solicitud del mozo.');
+    const resuelto = resolverAperturaCobro({ ticket, mode, items });
+    if (!resuelto.ok) {
+      alert(resuelto.aviso || MENSAJE_SIN_MONTO_COBRO);
       return;
     }
-    let destino = ticket;
-    if (mode === 'forzar' && ticket._esGrupoComandas) {
-      destino = ticketParaCobroGrupo(ticket._grupoTickets);
-      if (!destino) {
-        alert('Ninguna comanda del grupo se puede forzar.');
-        return;
-      }
-    }
     emitidoCobroRef.current = null;
-    setCobroModal({ ticket: destino, mode });
+    setCobroModal({ ticket: resuelto.ticket, mode: resuelto.mode });
   };
+
+  useEffect(() => {
+    if (!cobroModal) return;
+    const next = sincronizarModalCobroVivo({ cobroModal, items });
+    if (next.accion === 'igual') return;
+    if (next.accion === 'cerrar') {
+      setCobroModal(null);
+      return;
+    }
+    if (next.accion === 'actualizar' && next.ticket) {
+      setCobroModal({ ticket: next.ticket, mode: next.mode || cobroModal.mode });
+    }
+  }, [cobroModal, items]);
 
   const abrirForzarPago = (ticket) => abrirCobro(ticket, 'forzar');
 
@@ -594,6 +606,11 @@ export default function TicketsPpaPage({ onGoToMenu }) {
   const handleConfirmCobro = async (payload) => {
     const ticket = cobroModal?.ticket;
     if (!ticket) return;
+    if (!ticketEsCobrableEnModal(ticket)) {
+      alert(MENSAJE_SIN_MONTO_COBRO);
+      setCobroModal(null);
+      return;
+    }
     const ids = idsTicketsCobro(ticket);
     const loadingIds = ids.length ? ids : [ticket._id];
     const marcarCarga = (on) => {

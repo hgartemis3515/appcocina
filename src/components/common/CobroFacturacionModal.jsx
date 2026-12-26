@@ -123,6 +123,7 @@ export default function CobroFacturacionModal({
   const totalCobrar = tipoComprobante !== 'ninguno' && quote?.totales?.importeTotal != null
     ? Number(quote.totales.importeTotal)
     : totalCaja;
+  const confirmarBloqueado = totalCobrar <= 0 && ticket.esPrueba !== true;
   const recibido = parseMonto(montoRecibidoStr);
   const vuelto = metodoPago === 'efectivo' ? Math.max(0, Math.round((recibido - totalCobrar) * 100) / 100) : 0;
   const fechaCmd = fechaCreacionComandaDeTicket(ticket);
@@ -151,6 +152,10 @@ export default function CobroFacturacionModal({
   const enviar = async (e) => {
     e.preventDefault();
     setErrorMsg('');
+    if (totalCobrar <= 0 && ticket.esPrueba !== true) {
+      setErrorMsg('No hay monto por cobrar.');
+      return;
+    }
     if (metodoPago === 'efectivo' && recibido + 0.001 < totalCobrar) {
       setErrorMsg(`El monto recibido debe ser al menos ${formatCurrency(totalCobrar)}.`);
       return;
@@ -450,7 +455,7 @@ export default function CobroFacturacionModal({
               </p>
               <div className="flex gap-2 ml-auto">
                 <button type="button" disabled={loading} onClick={onClose} className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-200 text-sm font-semibold">Cancelar</button>
-                <button type="submit" disabled={loading} className={`px-5 py-2.5 rounded-xl text-sm font-bold text-white flex items-center gap-2 disabled:opacity-50 ${isForzar ? 'bg-amber-600 hover:bg-amber-500' : 'bg-emerald-600 hover:bg-emerald-500'}`}>
+                <button type="submit" disabled={loading || confirmarBloqueado} className={`px-5 py-2.5 rounded-xl text-sm font-bold text-white flex items-center gap-2 disabled:opacity-50 ${isForzar ? 'bg-amber-600 hover:bg-amber-500' : 'bg-emerald-600 hover:bg-emerald-500'}`}>
                   <FaCheck />
                   {loading
                     ? 'Procesando...'

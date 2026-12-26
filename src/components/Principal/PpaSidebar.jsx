@@ -3,7 +3,7 @@
  * Renombrado: "Comandas y adelantados" (anteriormente "Tickets PPA")
  * Ahora incluye: Aprobar, Reportar (comandas), Imprimir
  */
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FaCheck, FaTimes, FaClock, FaUtensils, FaShoppingBag, FaUser, FaMoneyBill, FaPrint, FaExclamationTriangle } from 'react-icons/fa';
 import BotonVerEntregaPlatos from '../common/ModalPlatosEntrega';
@@ -19,6 +19,12 @@ import CobroFacturacionModal from '../common/CobroFacturacionModal';
 import { emitirComprobanteTicket, idsTicketsCobro } from '../../utils/facturacionCobro';
 import BadgeNombreMozo from '../common/BadgeNombreMozo';
 import { ticketPuedeAprobarse, ticketPuedeForzarPago, ticketEsAltaSinPago } from '../../utils/ticketAprobacionUi';
+import {
+  resolverAperturaCobro,
+  sincronizarModalCobroVivo,
+  ticketEsCobrableEnModal,
+  MENSAJE_SIN_MONTO_COBRO,
+} from '../../utils/resolverTicketCobro';
 import BotonCandadoCocina from '../common/BotonCandadoCocina';
 
 const formatCurrency = (amount) => `S/. ${Number(amount || 0).toFixed(2)}`;
@@ -65,17 +71,36 @@ export default function PpaSidebar({ socket, onClose }) {
 
   const abrirCobro = (ticket, mode = 'cobrar') => {
     if (!ticket) return;
-    if (mode === 'cobrar' && !ticketPuedeAprobarse(ticket)) {
-      alert('Este ticket aún no tiene cobro. Use Forzar cobro o espere la solicitud del mozo.');
+    const resuelto = resolverAperturaCobro({ ticket, mode, items });
+    if (!resuelto.ok) {
+      alert(resuelto.aviso || MENSAJE_SIN_MONTO_COBRO);
       return;
     }
     emitidoCobroRef.current = null;
-    setCobroModal({ ticket, mode });
+    setCobroModal({ ticket: resuelto.ticket, mode: resuelto.mode });
   };
+
+  useEffect(() => {
+    if (!cobroModal) return;
+    const next = sincronizarModalCobroVivo({ cobroModal, items });
+    if (next.accion === 'igual') return;
+    if (next.accion === 'cerrar') {
+      setCobroModal(null);
+      return;
+    }
+    if (next.accion === 'actualizar' && next.ticket) {
+      setCobroModal({ ticket: next.ticket, mode: next.mode || cobroModal.mode });
+    }
+  }, [cobroModal, items]);
 
   const handleConfirmCobro = async (payload) => {
     const ticket = cobroModal?.ticket;
     if (!ticket) return;
+    if (!ticketEsCobrableEnModal(ticket)) {
+      alert(MENSAJE_SIN_MONTO_COBRO);
+      setCobroModal(null);
+      return;
+    }
     const ids = idsTicketsCobro(ticket);
     const on = (v) => {
       if (payload.mode === 'forzar') setForzarPagoLoading((prev) => ({ ...prev, [ticket._id]: v }));
