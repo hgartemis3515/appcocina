@@ -58,8 +58,13 @@ function aplicarFinalizacionEnComandas(comandas, comandaId, platoId, nuevoEstado
   };
 
   const conComanda = tryPass(true);
-  if (conComanda.hits > 0) return conComanda.next;
-  return tryPass(false).next;
+  if (conComanda.hits > 0) return conComanda;
+  return tryPass(false);
+}
+
+export function debeRefrescarListaTrasEventoListo({ platoId, nuevoEstado, hits } = {}) {
+  if (platoId && nuevoEstado && Number(hits) > 0) return false;
+  return true;
 }
 
 function fusionarComandaSinRegresarListo(local, incoming) {
@@ -205,9 +210,14 @@ const useCocinaMonitorData = ({ getToken, cocineroId = null }) => {
     const esListo = !!(nuevoEstado && ESTADOS_LISTOS.has(nuevoEstado));
 
     if (platoId && nuevoEstado) {
-      setComandas(prev => aplicarFinalizacionEnComandas(prev, comandaId, platoId, nuevoEstado));
+      setComandas(prev => {
+        const r = aplicarFinalizacionEnComandas(prev, comandaId, platoId, nuevoEstado);
+        if (esListo && debeRefrescarListaTrasEventoListo({ platoId, nuevoEstado, hits: r.hits })) {
+          programarRefrescoSilencioso();
+        }
+        return r.next;
+      });
       if (esListo) {
-        programarRefrescoSilencioso();
         return;
       }
     } else if (esListo) {

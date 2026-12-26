@@ -64,6 +64,7 @@ import {
   ejecutarEntregarPlatoEntero,
   partirEntregaEnteraPorOrden
 } from "../../utils/entregarPlatoEnteroKds";
+import { armarLineasEntregaPass, resultadosLoteAEntregaPass } from "../../utils/entregarPlatosPassLote";
 import BotonEntregarPlatoEntero from "./BotonEntregarPlatoEntero";
 import BotonPasarABackup from "./BotonPasarABackup";
 import SelectorCantidadEntregaKds from "./SelectorCantidadEntregaKds";
@@ -3426,22 +3427,52 @@ const ComandaStyle = ({
 
     setIsEntregandoPlatos(true);
     try {
-      const resultados = await Promise.allSettled(
-        anexarCantidadEntrega(platosAEntregar, cantidadEntrega).map(p =>
-          entregarPlato(p.comandaId, p.platoId, userId, p.cantidadEntregar)
-        )
-      );
-
-      const exitosKeys = [];
+      const platosConCantidad = anexarCantidadEntrega(platosAEntregar, cantidadEntrega);
+      let exitosKeys = [];
       let fallidos = 0;
-      resultados.forEach((result, idx) => {
-        const p = platosAEntregar[idx];
-        if (result.status === 'fulfilled' && result.value?.success) {
-          exitosKeys.push(`${p.comandaId}-${p.platoIndex}`);
-        } else {
-          fallidos++;
+      try {
+        const token = typeof getToken === 'function' ? getToken() : null;
+        const headers = token ? { Authorization: `Bearer ${token}` } : {};
+        const { data } = await axios.put(
+          `${getApiUrl()}/platos/estado-lote`,
+          {
+            lineas: armarLineasEntregaPass(platosConCantidad),
+            cocineroId: userId
+          },
+          { headers }
+        );
+        const lote = resultadosLoteAEntregaPass(platosConCantidad, data?.resultados || []);
+        exitosKeys = lote.exitosKeys;
+        fallidos = lote.fallidos;
+        if (exitosKeys.length > 0) {
+          const porClave = new Map((data?.resultados || []).filter((r) => r?.exito).map((r) => [`${r.comandaId}-${r.platoIndex}`, r.nuevoEstado]));
+          setComandas((prev) => prev.map((c) => {
+            let cambio = false;
+            const platos = (c.platos || []).map((p, idx) => {
+              const nuevoEstado = porClave.get(`${c._id}-${idx}`);
+              if (!nuevoEstado) return p;
+              cambio = true;
+              return { ...p, estado: nuevoEstado, procesandoPor: null };
+            });
+            return cambio ? { ...c, platos } : c;
+          }));
         }
-      });
+      } catch (errorLote) {
+        console.warn('⚠️ Entrega en lote no disponible, se reintenta plato por plato:', errorLote.message);
+        const resultados = await Promise.allSettled(
+          platosConCantidad.map(p =>
+            entregarPlato(p.comandaId, p.platoId, userId, p.cantidadEntregar)
+          )
+        );
+        resultados.forEach((result, idx) => {
+          const p = platosAEntregar[idx];
+          if (result.status === 'fulfilled' && result.value?.success) {
+            exitosKeys.push(`${p.comandaId}-${p.platoIndex}`);
+          } else {
+            fallidos++;
+          }
+        });
+      }
 
       // Limpiar platoStates de los entregados (el socket/refresh removerá el plato)
       if (exitosKeys.length > 0) {
@@ -3465,7 +3496,7 @@ const ComandaStyle = ({
     } finally {
       setIsEntregandoPlatos(false);
     }
-  }, [isEntregandoPlatos, platoStates, comandas, entregarPlato, userId, isSupervisorView, onSupervisorEntregarPlato, cantidadEntrega]);
+  }, [isEntregandoPlatos, platoStates, comandas, entregarPlato, userId, isSupervisorView, onSupervisorEntregarPlato, cantidadEntrega, getToken]);
 
   const [isEntregandoPlatoEntero, setIsEntregandoPlatoEntero] = useState(false);
   const [isPasandoABackup, setIsPasandoABackup] = useState(false);
